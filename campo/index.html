@@ -116,6 +116,8 @@ main{padding-block:16px calc(110px + env(safe-area-inset-bottom,0px))}
 .certsec .shot-btns .btn{min-height:40px;font-size:.84rem}
 .excert{display:flex;gap:8px;align-items:center;font-size:.85rem;font-weight:500}
 .excert input{width:20px;height:20px;min-height:0}
+.val{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.val input[type=date]{flex:1;min-width:150px}
+.sel-local{margin-bottom:6px}
 .zero-note{font-size:.78rem;color:var(--warn);font-weight:600}
 .dup{display:grid;gap:4px}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
@@ -513,14 +515,14 @@ function abrirNovo(t){
   editando=null;setChave(null);resetDilig();$("segTipo").hidden=false;$("devolMsg").hidden=true;$("btnChegada").hidden=false;$("btnEnviar").textContent="Enviar recebimento";
   itens=[novoItem()]; fotosDoc=[]; fotosPC=[]; fotosCert=[]; cgFotos=[]; cgCerts=[]; cgEstado=null;
   ["nf","fornecedor","romaneio","romaneioA","obs","localPadrao"].forEach(id=>$(id).value="");
-  $("data").value="";marcarData();$("localPadrao").value="";/* local é sempre informado pelo inspetor (não vem preenchido) */
+  $("data").value="";marcarData();$("localPadrao").value="";montarLocalPadrao();/* local é sempre informado pelo inspetor (não vem preenchido) */
   setTipo(t); itens=[novoItem()]; renderItens(); renderThumbs(); show("lancar");
 }
 function abrirEdicao(f){
   editando=f;const c=A.conf(f);resetDilig();setChave(f.chaveNFe?A.lerChaveNFe(f.chaveNFe):null);
   setTipo(f.tipo);$("segTipo").hidden=true;
   $("nf").value=f.nf||"";$("fornecedor").value=f.fornecedor||"";$("romaneio").value=f.tipo==="NF"?(f.romaneio||""):"";$("romaneioA").value=f.tipo==="ROM"?(f.romaneio||""):"";
-  $("data").value=f.dataRecebimento||"";marcarData();$("localPadrao").value="";
+  $("data").value=f.dataRecebimento||"";marcarData();$("localPadrao").value="";montarLocalPadrao();
   $("obs").value=(f.observacao||"").replace(A.OBS_ANGLO,"").trim();
   itens=JSON.parse(JSON.stringify(f.itens||[]));if(!itens.length)itens=[novoItem()];
   fotosDoc=(f.anexos?.doc||[]).filter(a=>!a.pc);fotosPC=(f.anexos?.doc||[]).filter(a=>a.pc);fotosCert=[];
@@ -564,6 +566,17 @@ function escolherArquivo(camera,cb){
   inp.onchange=()=>{const fs=[...inp.files];setTimeout(()=>{inp.remove();if(arqAtual===inp)arqAtual=null},500);if(fs.length)cb(fs)};
   document.body.appendChild(inp);arqAtual=inp;inp.click();
 }
+/* locais de armazenamento cadastrados no escritório: lista para escolher, com "Outro" para digitar */
+function locaisCad(){try{return A.cadastros.locais?A.cadastros.locais():[]}catch(e){return[]}}
+function selLocal(v,attr){const L=locaisCad();if(!L.length)return"";v=String(v||"");
+  return `<select class="sel-local" ${attr}><option value="">Escolha o local…</option>${L.map(x=>`<option${x===v?" selected":""}>${esc(x)}</option>`).join("")}<option value="__outro"${v&&!L.includes(v)?" selected":""}>Outro (digitar)</option></select>`}
+const localOculto=v=>{const L=locaisCad();return L.length&&(!v||L.includes(String(v)))};
+function ligarSelLocal(sel,inp,aoMudar){if(!sel)return;sel.onchange=()=>{if(sel.value==="__outro"){inp.hidden=false;if(locaisCad().includes(inp.value))inp.value="";inp.focus();aoMudar(inp.value.trim().toUpperCase())}else{inp.hidden=true;inp.value=sel.value;aoMudar(sel.value)}}}
+function montarLocalPadrao(){const inp=$("localPadrao");let sel=$("selLocalPadrao");if(sel)sel.remove();
+  const h=selLocal(inp.value,'id="selLocalPadrao"');inp.hidden=!!h&&localOculto(inp.value);if(!h)return;
+  inp.insertAdjacentHTML("beforebegin",h);ligarSelLocal($("selLocalPadrao"),inp,v=>{lembrarLocal(v);itens.forEach(it=>it.local=v);renderItens()})}
+let locaisAntes="";
+if(A.cadastros.ouvir)A.cadastros.ouvir(c=>{const k=JSON.stringify(c.locais||[]);if(k===locaisAntes)return;locaisAntes=k;try{montarLocalPadrao();if(typeof itens!=="undefined"&&itens.length)renderItens()}catch(e){}});
 function renderItens(){
   const und=A.UNIDADES.map(u=>`<option>${u}</option>`).join("");
   $("itens").innerHTML=itens.map((it,i)=>{
@@ -579,7 +592,8 @@ function renderItens(){
         <div class="f"><label>${tipo==="ROM"?"Qtd. entregue":"Qtd. recebida"}</label><input data-k="qtd" type="number" min="0" step="any" inputmode="decimal" value="${esc(it.qtd)}"></div>
         <div class="f"><label>Unidade</label><select data-k="und">${A.UNIDADES.includes(A.normUnd(it.und))?"":`<option>${esc(it.und)}</option>`}${und}</select></div>
         ${tipo==="NF"?"":`<div class="f"><label>Certificado</label><input value="OBS 1 (sem certificado)" disabled></div>`}
-        <div class="f full"><label>Local</label><input data-k="local" value="${esc(it.local)}" autocomplete="off"></div>
+        <div class="f full"><label>Local</label>${selLocal(it.local,`data-sel-local="${i}"`)}<input data-k="local" value="${esc(it.local)}" autocomplete="off" placeholder="Digite o local"${localOculto(it.local)?" hidden":""}></div>
+        <div class="f full val"><label class="excert"><input type="checkbox" data-temval${it.validade?" checked":""}> <span>Tem validade</span></label>${it.validade!==undefined?`<input type="date" data-k="validade" value="${esc(it.validade||"")}" aria-label="Validade do item ${i+1}">`:""}</div>
       </div>
       ${tipo==="NF"?certSecao(it,i):""}
       <div class="f"><label>Condição do recebimento</label><div class="seg" data-conf>${Object.keys(A.CONF_REC).map(k=>`<button type="button" class="${k}" data-c="${k}" aria-pressed="${A.confRec(it)===k}">${k==="NC"?"NC – Não conforme":"C – Conforme"}</button>`).join("")}</div></div>
@@ -593,6 +607,8 @@ function renderItens(){
       if((k==="descricao"||k==="tag")&&tipo==="NF"){clearTimeout(renderItens.t);renderItens.t=setTimeout(()=>{const lb=el.querySelector(".excert span");const cr=A.materialCritico(itens[i].descricao,itens[i].tag);if(lb)lb.innerHTML="Exige certificado de qualidade"+(cr?`<br><span style="color:var(--warn);font-size:.78rem;font-weight:600">Material crítico (CMC): ${esc(cr.rotulo)} · CQ ${esc(cr.cq)}</span>`:"");const cb=el.querySelector("[data-ex]");if(cb&&typeof itens[i].exigeCertificado!=="boolean")cb.checked=!!cr},400)}
       if(k==="qtd"&&tipo==="ROM"){const z=inp.value!==""&&Number(inp.value)===0;if(z!==el.classList.contains("zero")){const pos=inp.selectionStart;renderItens();const n=$("itens").querySelector(`[data-i="${i}"] [data-k="qtd"]`);n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}
     }));
+    ligarSelLocal(el.querySelector("[data-sel-local]"),el.querySelector('[data-k="local"]'),v=>{itens[i].local=v});
+    const tv=el.querySelector("[data-temval]");if(tv)tv.onchange=()=>{if(tv.checked)itens[i].validade=itens[i].validade||"";else delete itens[i].validade;renderItens();if(tv.checked){const d=$("itens").querySelector(`[data-i="${i}"] [data-k="validade"]`);if(d)d.focus()}};
     el.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{itens[i].conf=b.dataset.c;el.querySelectorAll("[data-c]").forEach(x=>x.setAttribute("aria-pressed",x===b))});
     const okb=el.querySelector("[data-okNF]");if(okb)okb.onclick=()=>{itens[i].conferirNF=false;renderItens()};
     el.querySelectorAll('[data-k="qtd"],[data-k="und"]').forEach(x=>x.addEventListener("change",()=>{if(itens[i].conferirNF){itens[i].conferirNF=false;renderItens()}}));
@@ -978,7 +994,7 @@ $("dlArquivo").onchange=async e=>{const f=e.target.files[0];e.target.value="";if
 /* duplicidade */
 function montar(){
   const base=editando?JSON.parse(JSON.stringify(editando)):{origem:"campo",assinaturas:{},criadoPor:"Campo"};
-  const f={...base,tipo,localPadrao:$("localPadrao").value.trim().toUpperCase()||undefined,dataRecebimento:$("data").value,observacao:$("obs").value.trim(),itens:itens.map((x,n)=>{const y={...x,qtd:x.qtd===""?"":Number(x.qtd),temCertAnexo:!!(x.certAnexos||[]).length||(x.certDeGeral&&cgCerts.some(c=>c.itens.includes(n)&&c.imagens.length))};delete y.certAnexos;return y}),
+  const f={...base,tipo,localPadrao:$("localPadrao").value.trim().toUpperCase()||undefined,dataRecebimento:$("data").value,observacao:$("obs").value.trim(),itens:itens.map((x,n)=>{const y={...x,qtd:x.qtd===""?"":Number(x.qtd),temCertAnexo:!!(x.certAnexos||[]).length||(x.certDeGeral&&cgCerts.some(c=>c.itens.includes(n)&&c.imagens.length))};delete y.certAnexos;if(!y.validade)delete y.validade;return y}),
     anexos:{doc:[...fotosDoc,...(tipo==="NF"?fotosPC.map((a,k)=>({...a,pc:true,nome:"Pedido de compra"+(fotosPC.length>1?" ("+(k+1)+")":"")})):[])],cert:[...itens.flatMap((x,n)=>(x.certAnexos||[]).map((a,k)=>({...a,item:n,nome:`${x.certificado?"Certificado "+x.certificado:"Certificado"} · ${nomeItem(x,n,60)}${(x.certAnexos||[]).length>1?" ("+(k+1)+")":""}`}))),...anexosCG(),...fotosCert]}};
   if(tipo==="NF"){Object.assign(f,{chaveNFe:chaveNF&&chaveNF.valida&&chaveNF.nf===$("nf").value.trim()?chaveNF.chave:"",serie:chaveNF?.serie||f.serie||"",cnpjFornecedor:chaveNF?.cnpj||f.cnpjFornecedor||"",nf:$("nf").value.trim(),fornecedor:A.norm($("fornecedor").value),romaneio:A.norm($("romaneio").value),fornecimento:"MILPLAN ENGENHARIA"})}
   else{Object.assign(f,{nf:"",romaneio:A.norm($("romaneioA").value),fornecedor:"ANGLO AMERICAN",fornecimento:"ANGLO AMERICAN",observacao:[A.OBS_ANGLO,$("obs").value.trim()].filter(Boolean).join("\n")})}
@@ -998,6 +1014,7 @@ async function enviar(status){
   if(f.dataRecebimento>A.hoje()){toast("A data de recebimento não pode ser no futuro.",true);$("data").focus();return}
   if(tipo==="NF"&&(!f.nf||!f.fornecedor)){toast("Informe o nº da NF e o fornecedor.",true);$(f.nf?"fornecedor":"nf").focus();return}
   if(tipo==="ROM"&&!f.romaneio){toast("Informe o nº do romaneio.",true);$("romaneioA").focus();return}
+  {const sv=itens.findIndex(x=>x.validade==="");if(sv>=0&&status!=="sem_acao"){toast(`Item ${sv+1}: informe a data de validade ou desmarque "Tem validade".`,true);const d=$("itens").querySelector(`[data-i="${sv}"] [data-k="validade"]`);if(d){d.scrollIntoView({block:"center"});d.focus()}return}}
   if(status==="em_andamento"&&tipo==="NF"&&!A.itensValidos(f).length){toast("Adicione pelo menos um item com descrição.",true);return}
   if(editando)status=editando.status==="sem_acao"?"em_andamento":(editando.status==="cert_pendente"?"em_andamento":editando.status);
   if(tipo==="NF"&&status==="em_andamento"){

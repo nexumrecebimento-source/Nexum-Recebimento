@@ -409,6 +409,7 @@
     }
     if (cad.responsavel === undefined) cad.responsavel = "MARCOS SILVA";
     if (cad.projetoCliente === undefined) cad.projetoCliente = "";
+    if (!Array.isArray(cad.locais)) cad.locais = [];
     cad.grupos = cad.grupos || {}; Object.keys(GRUPOS).forEach(k => { cad.grupos[k] = cad.grupos[k] || []; });
     return cad;
   }
@@ -435,6 +436,9 @@
       const bad = l.find(s => !emailOk(s)); if (bad) throw new Error("E-mail inválido: " + bad);
       c.grupos[k] = [...new Set(l)]; gravarCad(); avisarCad();
     },
+    /* locais de armazenamento: lista que aparece no celular para escolher (com "Outro" para digitar) */
+    async salvarLocais(l) { const c = lerCad(); c.locais = [...new Set((l || []).map(x => norm(x)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")); gravarCad(); avisarCad(); },
+    locais() { return lerCad().locais.slice(); },
     async salvarFichaInicial(n) { const c = lerCad(); c.fichaInicial = Math.max(1, parseInt(n, 10) || FICHA_INICIAL); c.seqEm = new Date().toISOString(); gravarCad(); avisarCad(); },
     fichaInicial() { return lerCad().fichaInicial || FICHA_INICIAL; },
     async salvarDocumento(d) { const c = lerCad(); c.responsavel = norm(d.responsavel); c.projetoCliente = String(d.projetoCliente || "").trim(); gravarCad(); avisarCad(); },

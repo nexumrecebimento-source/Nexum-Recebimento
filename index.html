@@ -66,6 +66,7 @@ table.its{border-collapse:collapse;width:100%;min-width:1180px;font-size:.82rem}
 table.its th{font-size:.66rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;padding:4px 4px;font-weight:600}
 table.its td{padding:3px 3px;vertical-align:top}
 table.its input,table.its select{min-height:36px;padding:6px 7px;font-size:.82rem}
+table.its input.it-val{margin-top:4px;min-height:30px;font-size:.76rem;color:var(--muted)}
 table.its tr.zero td{opacity:.5}
 table.its .del{background:none;border:0;color:var(--bad);cursor:pointer;font-size:1rem;padding:6px}
 .sign{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -442,6 +443,12 @@ table.ft .al span{display:inline-flex;gap:4px;align-items:center}
           <div id="cmcLista" style="display:grid;gap:8px"></div>
         </div>
         <div class="box">
+          <h4>Locais de armazenamento</h4>
+          <p class="hint">Aparecem em lista no celular para o inspetor escolher (com a opção "Outro" para digitar). Um local por linha.</p>
+          <textarea id="cadLocais" rows="5" placeholder="ALMOXARIFADO&#10;PÁTIO DE ESTRUTURA&#10;FILTRAGEM"></textarea>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn" type="button" id="btnLocais">Salvar locais</button><span class="code" id="cadLocaisN"></span></div>
+        </div>
+        <div class="box">
           <h4>Aviso de certificado pendente</h4>
           <p class="hint">Quem recebe o e-mail quando uma NF chega sem certificado, além do fornecedor. Um e-mail por linha. O envio é ligado na etapa 5.</p>
           <div id="grupos" class="grp"></div>
@@ -505,7 +512,7 @@ table.ft .al span{display:inline-flex;gap:4px;align-items:center}
       </div>
       <div class="box">
         <div style="display:flex;align-items:center;gap:8px"><h4 class="grow">Itens <span class="code" id="dCount"></span></h4><button class="btn small" type="button" id="btnAddIt">+ Item</button></div>
-        <div class="it-wrap"><table class="its"><thead><tr><th>#</th><th style="width:30%">Descrição</th><th>TAG</th><th title="Exige certificado">Exige cert.</th><th>Certificado</th><th>Und</th><th>Qtd</th><th>Local</th><th title="Condição do recebimento: C = conforme, NC = não conforme">Receb.</th><th>Situação</th><th></th></tr></thead><tbody id="dItens"></tbody></table></div>
+        <div class="it-wrap"><table class="its"><thead><tr><th>#</th><th style="width:30%">Descrição</th><th>TAG</th><th title="Exige certificado">Exige cert.</th><th>Certificado</th><th>Und</th><th>Qtd</th><th title="Local de armazenamento e validade (quando aplicável)">Local / validade</th><th title="Condição do recebimento: C = conforme, NC = não conforme">Receb.</th><th>Situação</th><th></th></tr></thead><tbody id="dItens"></tbody></table></div>
         <p class="hint" id="dZero" hidden>Itens com quantidade 0 no romaneio aparecem apagados e não entram na ficha nem no mapa.</p>
       </div>
       <div class="box" id="cobBox" hidden>
@@ -542,6 +549,7 @@ table.ft .al span{display:inline-flex;gap:4px;align-items:center}
         <button class="btn primary" type="button" id="btnPdfVer">Ver Ficha FP-01 (PDF)</button>
         <button class="btn" type="button" id="btnPdfBaixar">Baixar PDF</button>
         <button class="btn" type="button" id="btnXlBaixar">Baixar Excel</button>
+        <button class="btn" type="button" id="btnEtiq" title="PDF A4 com uma etiqueta de status por item (8 por folha), para fixar no material">Etiquetas</button>
         <button class="btn" type="button" id="btnPacote" title="Ficha em PDF e Excel + fotos da nota e certificados num arquivo .zip">Baixar pacote</button>
         
       </div>
@@ -582,6 +590,7 @@ table.ft .al span{display:inline-flex;gap:4px;align-items:center}
 <script src="assets/planilhas.js"></script>
 <script src="assets/ficha-xlsx.js"></script>
 <script src="assets/pacote.js"></script>
+<script src="assets/etiquetas.js"></script>
 <script>
 (function(){
 const A=window.AMR,$=id=>document.getElementById(id);
@@ -826,13 +835,13 @@ function renderItens(){
     <td><input data-k="certificado" value="${esc(ed.tipo==="ROM"&&!it.certificado?"":it.certificado)}" placeholder="${ed.tipo==="ROM"?"OBS 1":it.certStatus==="nao_recebido"?"não recebido":ex?"pendente":"não exige"}" aria-label="Certificado">${it.certStatus==="nao_recebido"&&!A.temCert(it)?'<span class="ref" style="color:var(--bad);font-weight:600">✕ Não recebido no campo</span>':""}${(()=>{const anx=(ed.anexos?.cert||[]).map((a,k)=>({a,k})).filter(x=>x.a.item===i||(x.a.itens||[]).includes(i));return anx.length?`<button type="button" class="cval" data-vercert="${anx[0].k}" style="background:none;border:0;padding:0;cursor:pointer;color:var(--accent);font-weight:600">📎 ver ${anx.length} ${anx.length===1?"arquivo":"arquivos"}</button>`:""})()}${(()=>{const cs=A.certSit(ed,it);return `<span class="ref">Certificado: <b style="color:${cs==="PENDENTE"?"var(--warn)":cs==="CONFORME"?"var(--ok)":"var(--muted)"}">${cs==="N/A"?"N/A – não aplicável":cs==="PENDENTE"?"Pendente":"Conforme"}</b></span>`})()}${it.certIA&&it.certIA.evidencia?`<span class="ref" title="${esc(it.certIA.evidencia)}">🤖 Lido pela IA${it.certIA.confianca&&it.certIA.confianca<0.6?" (conferir)":""}: ${esc(it.certIA.evidencia.slice(0,70))}</span>`:""}${ex&&A.temCert(it)?`<label class="cval"><input type="checkbox" data-val="${i}" ${it.certValidado?"checked":""}>validado pela Qualidade</label>`:""}</td>
     <td><select data-k="und" aria-label="Unidade">${A.UNIDADES.includes(A.normUnd(it.und))?"":`<option>${esc(it.und)}</option>`}${und}</select></td>
     <td><input data-k="qtd" type="number" step="any" min="0" value="${esc(it.qtd)}" style="width:80px" aria-label="Quantidade"></td>
-    <td><input data-k="local" value="${esc(it.local)}" aria-label="Local"></td>
+    <td><input data-k="local" value="${esc(it.local)}" aria-label="Local" list="dlLocais"><input data-k="validade" type="date" value="${esc(it.validade||"")}" title="Validade do produto (quando aplicável)" aria-label="Validade" class="it-val"></td>
     <td><select data-k="conf" aria-label="Condição do recebimento"><option value="C">C</option><option value="NC">NC</option></select></td>
     <td><span class="st-it pill ${S.cls}">${S.rotulo}</span></td>
     <td><button class="del" type="button" data-del="${i}" aria-label="Remover item">×</button></td></tr>`}).join("");
   $("dItens").querySelectorAll("tr").forEach(tr=>{const i=+tr.dataset.i;
     if(edItens[i].und==="T")edItens[i].und="TO";tr.querySelector('[data-k="und"]').value=edItens[i].und||"UND";tr.querySelector('[data-k="conf"]').value=A.confRec(edItens[i])||"C";
-    tr.querySelectorAll("[data-k]").forEach(inp=>inp.addEventListener("change",()=>{const k=inp.dataset.k;edItens[i][k]=k==="qtd"?(inp.value===""?"":Number(inp.value)):(["descricao","tag","local"].includes(k)?inp.value.toUpperCase():inp.value);if(k==="certificado"){edItens[i].certValidado=false;if(inp.value.trim())edItens[i].certStatus="recebido"}if(k==="qtd"||k==="und")edItens[i].conferirNF=false;if(k==="qtd"||k==="certificado"||k==="conf"||k==="descricao"||k==="tag")renderItens();avisos()}));
+    tr.querySelectorAll("[data-k]").forEach(inp=>inp.addEventListener("change",()=>{const k=inp.dataset.k;if(k==="validade"&&!inp.value){delete edItens[i].validade;return}edItens[i][k]=k==="qtd"?(inp.value===""?"":Number(inp.value)):(["descricao","tag","local"].includes(k)?inp.value.toUpperCase():inp.value);if(k==="certificado"){edItens[i].certValidado=false;if(inp.value.trim())edItens[i].certStatus="recebido"}if(k==="qtd"||k==="und")edItens[i].conferirNF=false;if(k==="qtd"||k==="certificado"||k==="conf"||k==="descricao"||k==="tag")renderItens();avisos()}));
     tr.querySelector("[data-del]").onclick=()=>{edItens.splice(i,1);renderItens();avisos()};
     const ex=tr.querySelector("[data-ex]");if(ex)ex.onchange=()=>{edItens[i].exigeCertificado=ex.checked;renderItens();avisos()};
     const vc=tr.querySelector("[data-vercert]");if(vc)vc.onclick=()=>{vTab="cert";vIdx=(ed.anexos?.cert||[]).length?Math.max(0,+vc.dataset.vercert):0;renderViewer();document.querySelector(".viewer").scrollIntoView({behavior:"smooth",block:"start"})};
@@ -1014,6 +1023,9 @@ $("btnXlBaixar").onclick=async()=>{const f=coletar();if(!A.itensValidos(f).lengt
   const b=$("btnXlBaixar");b.disabled=true;
   try{const nome=window.FICHA_PDF.nomeArquivo(A,f).replace(/\.pdf$/,".xlsx");await window.FICHA_XLSX.gerar(A,[f],{...A.cadastros.documento(),ctr:CT()},nome);toast("Excel baixado: "+nome)}
   catch(e){toast(e.message||"Não foi possível gerar o Excel.",true)}finally{b.disabled=false}};
+$("btnEtiq").onclick=()=>{const f=coletar();if(!A.itensValidos(f).length){toast("A ficha não tem itens.",true);return}
+  if(!f.numero){toast("A ficha ainda não tem número: salve antes de gerar as etiquetas.",true);return}
+  try{const n=window.NXETIQ.gerar(A,[f],{doc:A.DOC_FICHA,obra:"Projeto "+CT().nome},semAcentoArq(`Etiquetas - Ficha ${f.numero}.pdf`));toast(`${n} etiqueta(s) gerada(s)`)}catch(e){toast(e.message,true)}};
 $("btnPacote").onclick=async()=>{const f=coletar();if(!A.itensValidos(f).length){toast("A ficha não tem itens.",true);return}
   const b=$("btnPacote");b.disabled=true;
   try{const r=await window.NXPACOTE.baixar(A,f,{...A.cadastros.documento(),ctr:CT()},A.store.carregarAnexo,t=>b.textContent=t);
@@ -1030,6 +1042,10 @@ function renderCad(){
   if(document.activeElement!==$("cfgProj"))$("cfgProj").value=cad.projetoCliente||"";
   $("cmcLista").innerHTML=A.CMC.map(g=>`<div style="display:grid;gap:2px;border-top:1px solid var(--line);padding-top:8px"><strong style="font-size:.9rem">${esc(g.rotulo)} <span class="code">${esc(g.doc)}</span></strong><span class="hint">${esc(g.tipo)} · Setor ${esc(g.setor)} · CQ ${esc(g.cq)} · Cliente ${esc(g.cliente)}</span>${g.evidencia?`<span class="hint">Evidência: ${esc(g.evidencia)}</span>`:""}</div>`).join("")+'<p class="hint" style="margin-top:6px">C inspeção de produto · R verificação da documentação · V exame visual · M amostragem · W testemunho opcional</p>';
   $("fichaIni").value=cad.fichaInicial;
+  $("dlLocais").innerHTML=(cad.locais||[]).map(x=>`<option value="${esc(x)}">`).join("");
+  if(document.activeElement!==$("cadLocais"))$("cadLocais").value=(cad.locais||[]).join("\n");
+  $("cadLocaisN").textContent=(cad.locais||[]).length?(cad.locais.length+" local(is) cadastrado(s)"):"Nenhum local: no celular o campo fica livre para digitar";
+  $("btnLocais").onclick=async()=>{try{await A.cadastros.salvarLocais($("cadLocais").value.split(/\n+/));toast("Locais salvos: já aparecem nos celulares")}catch(e){toast(e.message,true)}};
   $("proxFicha").textContent="Próxima ficha: Nº "+A.proximoNumero(todas,cad.fichaInicial,"recleaner",window.NXNUVEM&&NXNUVEM.proximo&&NXNUVEM.proximo("recleaner"))+" (Flotação Recleaner)";
   $("grupos").innerHTML=Object.entries(A.GRUPOS).map(([k,l])=>`<div class="f"><label for="g_${k}">${l} <span class="code">(${cad.grupos[k].length})</span></label><textarea id="g_${k}" rows="2" placeholder="nome@milplan.com.br">${esc(cad.grupos[k].join("\n"))}</textarea></div>`).join("")+`<div><button class="btn small" type="button" id="btnGrupos">Salvar grupos</button></div>`;
   $("btnGrupos").onclick=async()=>{const v=Object.fromEntries(Object.keys(A.GRUPOS).map(k=>[k,$("g_"+k).value.split(/[\n,;]+/)]));try{for(const k of Object.keys(v)){const bad=v[k].map(x=>x.trim()).filter(Boolean).find(x=>!A.emailOk(x));if(bad)throw new Error("E-mail inválido em "+A.GRUPOS[k]+": "+bad)}for(const k of Object.keys(v))await A.cadastros.salvarGrupo(k,v[k]);toast("Grupos salvos")}catch(e){toast(e.message,true)}};
@@ -1114,14 +1130,23 @@ function renderCobGrupos(){
       try{await A.store.salvarVarias(muda);toast(`Cobrança à ${g.fornecedor} registrada em ${muda.length} ${muda.length===1?"ficha":"fichas"}`)}catch(e){toast(e.message,true)}};
   });
 }
-/* Abre o e-mail pronto (para, assunto e texto) no Outlook: no aplicativo do computador quando cabe no link
-   (limite do Windows ~2.000 caracteres); se for maior, no Outlook na web da conta Milplan (Microsoft 365). */
-function abrirOutlook(m){
-  const enc=encodeURIComponent,para=m.para.join(";");
-  const mailto="mailto:"+enc(para).replace(/%3B/g,";").replace(/%40/g,"@")+"?subject="+enc(m.assunto)+"&body="+enc(m.corpo);
-  if(mailto.length<=1900){location.href=mailto;return}
-  const web="https://outlook.office.com/mail/deeplink/compose?to="+enc(para)+"&subject="+enc(m.assunto)+"&body="+enc(m.corpo);
-  window.open(web,"_blank","noopener");
+/* Abre o e-mail pronto no Outlook. Curto: tudo no link (mailto). Longo (muitos itens): o link estourava o limite
+   e o Outlook não abria; agora o texto vai para a área de transferência e o Outlook abre com destinatários e
+   assunto, para colar o texto com Ctrl+V. Sem área de transferência: Outlook na web com o texto cortado. */
+async function abrirOutlook(m){
+  const enc=encodeURIComponent,para=m.para.join(";"),encPara=enc(para).replace(/%3B/g,";").replace(/%40/g,"@");
+  const mailto=c=>"mailto:"+encPara+"?subject="+enc(m.assunto)+"&body="+enc(c);
+  const web=c=>"https://outlook.office.com/mail/deeplink/compose?to="+enc(para)+"&subject="+enc(m.assunto)+"&body="+enc(c);
+  if(mailto(m.corpo).length<=1900){location.href=mailto(m.corpo);return}
+  let copiou=false;try{await navigator.clipboard.writeText(m.corpo);copiou=true}catch(e){}
+  if(copiou){
+    const aviso="[Texto copiado pelo Nexum: apague esta linha e cole com Ctrl+V]";
+    if(mailto(aviso).length<=1900)location.href=mailto(aviso);else window.open(web(aviso),"_blank","noopener");
+    toast("E-mail longo: o texto foi copiado. No Outlook, apague a linha de aviso e cole com Ctrl+V.");return}
+  let c=m.corpo;while(web(c).length>7000&&c.length>200)c=c.slice(0,Math.floor(c.length*.85));
+  if(c!==m.corpo)c+="\n\n[...texto cortado: use o botão Copiar do Nexum para ter o texto completo]";
+  window.open(web(c),"_blank","noopener");
+  if(c!==m.corpo)toast("O e-mail é longo: abri com o texto cortado. Use “Copiar” para pegar o texto completo.",true);
 }
 async function copiarCob(m){const t=`Para: ${m.para.join("; ")}\nAssunto: ${m.assunto}\n\n${m.corpo}`;try{await navigator.clipboard.writeText(t);toast("E-mail copiado: cole no Outlook")}catch(e){toast("Não consegui copiar automaticamente.",true)}}
 function renderCerts(){
@@ -1455,5 +1480,6 @@ let autoT;
 A.store.ouvir(l=>{todas=l;filtrar();if(A.store.modo==="exemplo"){const ex=l.some(f=>f.exemplo);$("badgeDemo").textContent=ex?"Modo exemplo":"Dados só neste computador";$("badgeDemo").title=ex?"Fichas de exemplo para teste":"Os dados ficam salvos neste navegador até o Firebase ser ligado"}renderTudo();clearTimeout(autoT);autoT=setTimeout(()=>{autoPreencher(false).then(()=>completarDilig()).then(()=>completarRM())},1500)});
 })();
 </script>
+<datalist id="dlLocais"></datalist>
 </body>
 </html>

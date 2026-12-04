@@ -70,6 +70,8 @@
       const nc = A.itensValidos(f).map((i, n) => i.conf === "NC" ? n + 1 : 0).filter(Boolean);
       if (nc.length) partes.push(`Item(ns) não conforme(s): ${nc.join(", ")}. Emitir RNC, segregar e identificar.`);
     }
+    const val = A.itensValidos(f).map((i, n) => i.validade ? `item ${n + 1} até ${A.fmtData(i.validade)}` : "").filter(Boolean);
+    if (val.length) partes.push(`Validade do produto: ${val.join("; ")}.`);
     return partes.join("\n");
   }
 
