@@ -438,7 +438,7 @@
     },
     /* locais de armazenamento: lista que aparece no celular para escolher (com "Outro" para digitar) */
     async salvarLocais(l) { const c = lerCad(); c.locais = [...new Set((l || []).map(x => norm(x)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")); gravarCad(); avisarCad(); },
-    locais() { return lerCad().locais.slice(); },
+    locais() { return (lerCad().locais || []).slice(); },
     async salvarFichaInicial(n) { const c = lerCad(); c.fichaInicial = Math.max(1, parseInt(n, 10) || FICHA_INICIAL); c.seqEm = new Date().toISOString(); gravarCad(); avisarCad(); },
     fichaInicial() { return lerCad().fichaInicial || FICHA_INICIAL; },
     async salvarDocumento(d) { const c = lerCad(); c.responsavel = norm(d.responsavel); c.projetoCliente = String(d.projetoCliente || "").trim(); gravarCad(); avisarCad(); },

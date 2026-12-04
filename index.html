@@ -384,6 +384,7 @@ table.ft .al span{display:inline-flex;gap:4px;align-items:center}
     <div class="mais" id="mapaMais"></div>
   </section>
 
+  <datalist id="dlLocais"></datalist>
   <section id="v-cadastros" hidden>
     <div class="cad">
       <div class="grp">
@@ -1042,7 +1043,7 @@ function renderCad(){
   if(document.activeElement!==$("cfgProj"))$("cfgProj").value=cad.projetoCliente||"";
   $("cmcLista").innerHTML=A.CMC.map(g=>`<div style="display:grid;gap:2px;border-top:1px solid var(--line);padding-top:8px"><strong style="font-size:.9rem">${esc(g.rotulo)} <span class="code">${esc(g.doc)}</span></strong><span class="hint">${esc(g.tipo)} · Setor ${esc(g.setor)} · CQ ${esc(g.cq)} · Cliente ${esc(g.cliente)}</span>${g.evidencia?`<span class="hint">Evidência: ${esc(g.evidencia)}</span>`:""}</div>`).join("")+'<p class="hint" style="margin-top:6px">C inspeção de produto · R verificação da documentação · V exame visual · M amostragem · W testemunho opcional</p>';
   $("fichaIni").value=cad.fichaInicial;
-  $("dlLocais").innerHTML=(cad.locais||[]).map(x=>`<option value="${esc(x)}">`).join("");
+  if($("dlLocais"))$("dlLocais").innerHTML=(cad.locais||[]).map(x=>`<option value="${esc(x)}">`).join("");
   if(document.activeElement!==$("cadLocais"))$("cadLocais").value=(cad.locais||[]).join("\n");
   $("cadLocaisN").textContent=(cad.locais||[]).length?(cad.locais.length+" local(is) cadastrado(s)"):"Nenhum local: no celular o campo fica livre para digitar";
   $("btnLocais").onclick=async()=>{try{await A.cadastros.salvarLocais($("cadLocais").value.split(/\n+/));toast("Locais salvos: já aparecem nos celulares")}catch(e){toast(e.message,true)}};
@@ -1480,6 +1481,5 @@ let autoT;
 A.store.ouvir(l=>{todas=l;filtrar();if(A.store.modo==="exemplo"){const ex=l.some(f=>f.exemplo);$("badgeDemo").textContent=ex?"Modo exemplo":"Dados só neste computador";$("badgeDemo").title=ex?"Fichas de exemplo para teste":"Os dados ficam salvos neste navegador até o Firebase ser ligado"}renderTudo();clearTimeout(autoT);autoT=setTimeout(()=>{autoPreencher(false).then(()=>completarDilig()).then(()=>completarRM())},1500)});
 })();
 </script>
-<datalist id="dlLocais"></datalist>
 </body>
 </html>
