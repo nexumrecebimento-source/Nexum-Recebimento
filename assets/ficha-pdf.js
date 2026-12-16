@@ -142,11 +142,21 @@
     /* linhas sem item: um único traço diagonal, do canto superior esquerdo ao inferior direito do espaço em branco */
     if (linhas.length < ITENS_POR_FOLHA) { doc.setLineWidth(0.3); doc.line(M, yVazio, M + CW, y); doc.setLineWidth(0.25); }
     /* Observação */
-    const hObs = 12;
+    /* a caixa cresce até caber o texto inteiro (sem "…"), tirando espaço das assinaturas (mínimo 12 mm);
+       se ainda não couber, a letra diminui um pouco */
+    const obs = observacao(A, f);
+    const livreObs = H - M - y - 5.5 - 5 - 12;
+    let fsObs = FS.obs, hObs = 12;
+    if (obs) for (const z of [FS.obs, 6.5, 6, 5.5, 5]) {
+      fsObs = z;
+      const n = quebrar(doc, obs, CW - 2 * 1.2 - 0.6, z, false).length;
+      hObs = Math.max(12, 4 + 1.2 + n * z * PT * LH + 1);
+      if (hObs <= livreObs) break;
+    }
+    hObs = Math.min(hObs, Math.max(12, livreObs));
     caixa(doc, M, y, CW, hObs);
     texto(doc, "Observação:", M, y, CW, 5, { fs: FS.campo, b: true, top: true });
-    const obs = observacao(A, f);
-    if (obs) texto(doc, obs, M, y + 4, CW, hObs - 4, { fs: FS.obs, top: true });
+    if (obs) texto(doc, obs, M, y + 4, CW, hObs - 4, { fs: fsObs, top: true });
 
     y += hObs;
     /* Legenda */
