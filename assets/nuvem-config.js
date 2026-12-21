@@ -22,6 +22,7 @@ window.NEXUM_NUVEM = {
     "fredie.cota@milplan.com.br": { nome: "Fredie Cota", perfil: "consulta" },
     "eliene.vieira@milplan.com.br": { nome: "Eliene Vieira", perfil: "consulta" },
     "edigar.barreto@milplan.com.br": { nome: "Edigar Barreto", perfil: "consulta" },
-    "leidinalva.silva@milplan.com.br": { nome: "Leidinalva Silva", perfil: "admin" }
+    "leidinalva.silva@milplan.com.br": { nome: "Leidinalva Silva", perfil: "admin" },
+    "rafaela.cruz@milplan.com.br": { nome: "Rafaela Cruz", perfil: "admin" }
   }
 };

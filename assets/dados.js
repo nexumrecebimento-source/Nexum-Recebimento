@@ -4,12 +4,12 @@
   const CONTRATO = "4600042164";
   const OBRA = "Serviços de Obras Civis e Montagem Eletromecânica Relacionados à Retomada da Implantação do Projeto Flotação Recleaner";
   const ESCOPO = "Obras Civis e Montagem Eletromecânica relacionados à retomada da implantação do Projeto Flotação Recleaner - Alvorada de Minas/MG";
-  const DOC_FICHA = "447.OPE.FP-01 Rev.02";
+  const DOC_FICHA = "447.OPE.FP-01 Rev.03";
   const DOC_MAPA = "447.QUA.FP-11";
   const FICHA_INICIAL = 2291;
   /* Contratos: cada um com seus registros, numeração e mapa próprios */
   const CONTRATOS = {
-    recleaner: { id: "recleaner", nome: "Flotação Recleaner", projeto: "PROJETO FLOTAÇÃO RECLEANER", numero: CONTRATO, obra: OBRA, escopo: ESCOPO, ativo: true, aba: "Mapa Flotação" },
+    recleaner: { id: "recleaner", nome: "Flotação Recleaner", projeto: "PROJETO FLOTAÇÃO RECLEANER", numero: CONTRATO, obra: OBRA, escopo: ESCOPO, codObra: "M.447", escopoFicha: "Serviços de Obras Civis e Montagem Eletromecânica relacionados à retomada da implantação do Projeto Flotação Recleaner.", ativo: true, aba: "Mapa Flotação" },
     espessador: { id: "espessador", nome: "Upgrade do Espessador", projeto: "PROJETO UPGRADE DO ESPESSADOR DE CONCENTRADO", numero: "", obra: "Projeto Upgrade do Espessador de Concentrado", escopo: "Upgrade do Espessador de Concentrado", ativo: false, aba: "Mapa" }
   };
   const ctrDe = f => (f && f.contrato) || "recleaner";
