@@ -4,11 +4,11 @@
    Uso: FICHA_XLSX.gerar(A, [fichas], cfg, nomeArquivo) */
 (function () {
   /* colunas B..Q da planilha modelo (larguras em caracteres do Excel) */
-  const LARG = { A: 1.5, B: 6, C: 15.2, D: 30, E: 28, F: 13, G: 12, H: 15, I: 12.5, J: 8, K: 10.5, L: 13, M: 15.2, N: 18, O: 11, P: 11.8, Q: 10 };
+  const LARG = { A: 1.5, B: 6, C: 12.4, D: 30, E: 24, F: 16.6, G: 13.3, H: 12.5, I: 15, J: 7.5, K: 10.5, L: 13, M: 16.7, N: 22, O: 13, P: 13, Q: 11 };
   /* coluna da tabela → células da planilha (DESCRIÇÃO em C:E e LOCALIZAÇÃO em O:P, como no modelo) */
-  const TAB = [["ITEM", "B", "B", "c"], ["DESCRIÇÃO", "C", "E", "l"], ["TAG", "F", "F", "c"], ["NOTA FISCAL", "G", "G", "c"], ["Nº PEDIDO DE\nCOMPRA/ RM", "H", "H", "c"],
+  const TAB = [["ITEM", "B", "B", "c"], ["DESCRIÇÃO", "C", "E", "l"], ["TAG", "F", "F", "c"], ["NOTA FISCAL", "G", "G", "c"], ["ROMANEIO", "H", "H", "c"],
     ["CERTIFICADO", "I", "I", "c"], ["UND", "J", "J", "c"], ["QTD.\nRECEBIDA", "K", "K", "c"], ["DATA\nRECEBIMENTO", "L", "L", "c"],
-    ["FORNECIMENTO", "M", "M", "c"], ["FORNECEDOR", "N", "N", "c"], ["LOCAL DE\nRECEBIMENTO", "O", "P", "c"], ["STATUS", "Q", "Q", "c"]];
+    ["FORNECIMENTO", "M", "M", "c"], ["FORNECEDOR", "N", "N", "c"], ["LOCALIZAÇÃO/\nARMAZENAMENTO", "O", "P", "c"], ["STATUS", "Q", "Q", "c"]];
   const MIN_LINHAS = 15, FONTE = "Arial", CINZA = "FFD9D9D9", VERMELHO = "FFB23A2E";
   const fino = { style: "thin", color: { argb: "FF000000" } }, BORDA = { top: fino, left: fino, bottom: fino, right: fino };
   const tamImg = src => new Promise(r => { const i = new Image(); i.onload = () => r({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = () => r(null); i.src = src; });
@@ -43,10 +43,9 @@
     Object.entries(LARG).forEach(([c, w]) => { ws.getColumn(c).width = w; });
     const ctr = cfg.ctr || {};
     /* cabeçalho: logo B:D | título E:N | logo O:Q (linhas 2-4) */
-    [2, 3].forEach(r => { ws.getRow(r).height = 22; }); ws.getRow(4).height = 16;
+    [2, 3, 4].forEach(r => { ws.getRow(r).height = 20; });
     bloco(ws, 2, "B", 4, "D", "");
-    bloco(ws, 2, "E", 3, "N", "FICHA DE INSPEÇÃO E RECEBIMENTO DE MATERIAIS", { al: "c", b: true, fs: 16 });
-    bloco(ws, 4, "E", 4, "N", "CÓDIGO DO DOCUMENTO: " + (A.DOC_FICHA || "447.OPE.FP-01 Rev.03"), { al: "c", fs: 8 });
+    bloco(ws, 2, "E", 4, "N", "FICHA DE INSPEÇÃO E RECEBIMENTO DE MATERIAIS", { al: "c", b: true, fs: 16 });
     bloco(ws, 2, "O", 4, "Q", "");
     if (logos) {
       const px = c => LARG[c] * 7.2;
@@ -59,16 +58,17 @@
       if (logos.anglo) ws.addImage(logos.anglo.id, pos(["B", "C", "D"], logos.anglo));
       if (logos.milplan) ws.addImage(logos.milplan.id, pos(["O", "P", "Q"], logos.milplan));
     }
-    /* Rev.03: escopo | ficha / cliente | contrato | obra / procedimento | responsável | folha (linhas 5-7) */
-    [5, 6, 7].forEach(r => { ws.getRow(r).height = 18; });
-    bloco(ws, 5, "B", 5, "M", rotulo("Escopo:", ctr.escopoFicha || ctr.escopo || A.ESCOPO || ""));
+    /* dados do contrato (linhas 5-7) */
+    ws.getRow(5).height = 18; ws.getRow(6).height = 26; ws.getRow(7).height = 18;
+    bloco(ws, 5, "B", 5, "D", rotulo("CONTRATO Nº:", ctr.numero || A.CONTRATO || ""));
+    bloco(ws, 5, "E", 5, "M", "CÓDIGO DO DOCUMENTO", { al: "c", b: true });
     bloco(ws, 5, "N", 5, "Q", rotulo("FICHA Nº:", f.numero || ""));
-    bloco(ws, 6, "B", 6, "H", rotulo("CLIENTE:", A.CLIENTE || "ANGLO AMERICAN"));
-    bloco(ws, 6, "I", 6, "M", rotulo("CONTRATO Nº:", ctr.numero ?? A.CONTRATO ?? ""));
-    bloco(ws, 6, "N", 6, "Q", rotulo("OBRA:", ctr.codObra || ""));
-    bloco(ws, 7, "B", 7, "H", rotulo("PROCEDIMENTO DE REFERÊNCIA:", "447.OPE.IT-01 Recebimento, Armazenamento, Controle e Preservação de Materiais"));
-    bloco(ws, 7, "I", 7, "M", rotulo("RESPONSÁVEL POR ESTE DOCUMENTO:", cfg.responsavel || ""));
-    bloco(ws, 7, "N", 7, "Q", rotulo("FOLHA:", "1/1"));
+    bloco(ws, 6, "B", 6, "D", rotulo("OBRA:", ctr.obra || A.OBRA || ""));
+    bloco(ws, 6, "E", 6, "M", A.DOC_FICHA || "447.OPE.FP-01", { al: "c", b: true, fs: 10 });
+    bloco(ws, 6, "N", 6, "Q", rotulo("RESPONSÁVEL POR ESTE DOCUMENTO:", cfg.responsavel || ""));
+    bloco(ws, 7, "B", 7, "L", rotulo("Escopo:", ctr.escopo || A.ESCOPO || ""));
+    bloco(ws, 7, "M", 7, "O", rotulo("Projeto N° Cliente:", cfg.projetoCliente || ""));
+    bloco(ws, 7, "P", 7, "Q", "FOLHA: 1/1", { b: true });
     /* tabela */
     let r = 8;
     ws.getRow(r).height = 28;
@@ -94,7 +94,7 @@
     r++; ws.getRow(r).height = 18;
     bloco(ws, r, "B", r, "Q", "LEGENDA:  C = CONFORME          NC = NÃO CONFORME          N/A = NÃO SE APLICA", { b: true });
     r++; ws.getRow(r).height = 16;
-    const ass = [["B", "D", "producao", "PRODUÇÃO MILPLAN"], ["E", "G", "qualidade", "INSPETOR QUALIDADE MILPLAN"], ["H", "L", "engenharia", "ENGENHEIRO QUALIDADE MILPLAN"], ["M", "Q", "fiscalizacao", "FISCALIZAÇÃO ANGLO"]];
+    const ass = [["B", "E", "producao", "PRODUÇÃO MILPLAN"], ["F", "L", "qualidade", "QUALIDADE MILPLAN"], ["M", "Q", "fiscalizacao", "FISCALIZAÇÃO ANGLO"]];
     ass.forEach(([a, b, , t]) => bloco(ws, r, a, r, b, t, { al: "c", b: true }));
     r++; ws.getRow(r).height = 22; ws.getRow(r + 1).height = 22;
     ass.forEach(([a, b, k]) => {

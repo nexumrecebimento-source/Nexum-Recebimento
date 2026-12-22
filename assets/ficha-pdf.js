@@ -1,20 +1,20 @@
-/* Ficha de Inspeção e Recebimento de Materiais — 447.OPE.FP-01 Rev.03, gerada em PDF (A4 paisagem).
-   Reproduz o layout da planilha modelo Rev.03: cabeçalho com logos e código, escopo, cliente/contrato/obra,
-   procedimento de referência, 15 itens por folha, observação, legenda e as quatro assinaturas. Mais de 15 itens gera folhas adicionais (FOLHA 1/2, 2/2…). */
+/* Ficha de Inspeção e Recebimento de Materiais — 447.OPE.FP-01 Rev.02, gerada em PDF (A4 paisagem).
+   Reproduz o layout da planilha modelo: cabeçalho com logos, dados do contrato, 15 itens por folha,
+   observação, legenda e as três assinaturas. Mais de 15 itens gera folhas adicionais (FOLHA 1/2, 2/2…). */
 (function () {
   const ITENS_POR_FOLHA = 15;
   const W = 297, H = 210, M = 8;               /* página e margem (mm) */
   const CW = W - 2 * M;                        /* largura útil */
   /* Colunas na mesma proporção da planilha (B..Q, com C:E e O:P mescladas) */
   const COLS = [
-    ["ITEM", 5.9, "c"], ["DESCRIÇÃO", 76, "l"], ["TAG", 11.9, "c"], ["NOTA FISCAL", 11.9, "c"], ["Nº PEDIDO DE\nCOMPRA/ RM", 14.9, "c"],
-    ["CERTIFICADO", 11.9, "c"], ["UND", 10.2, "c"], ["QTD.\nRECEBIDA", 11.9, "c"], ["DATA\nRECEBIMENTO", 14.1, "c"],
-    ["FORNECIMENTO", 15.2, "c"], ["FORNECEDOR", 18.2, "c"], ["LOCAL DE\nRECEBIMENTO", 21.9, "c"], ["STATUS", 9.9, "c"]
+    ["ITEM", 6.6, "c"], ["DESCRIÇÃO", 79, "l"], ["TAG", 16.6, "c"], ["NOTA FISCAL", 13.3, "c"], ["ROMANEIO", 13.6, "c"],
+    ["CERTIFICADO", 15.6, "c"], ["UND", 8.4, "c"], ["QTD.\nRECEBIDA", 12.4, "c"], ["DATA\nRECEBIMENTO", 15.6, "c"],
+    ["FORNECIMENTO", 18.4, "c"], ["FORNECEDOR", 26, "c"], ["LOCALIZAÇÃO/\nARMAZENAMENTO", 26.2, "c"], ["STATUS", 12.6, "c"]
   ];
   const soma = COLS.reduce((s, c) => s + c[1], 0);
   const LARG = COLS.map(c => c[1] * CW / soma);
   /* Larguras das colunas B..Q da planilha, para reproduzir as células mescladas do cabeçalho */
-  const XL = { B: 5.9, C: 15.2, D: 33.8, E: 33.2, F: 11.9, G: 11.9, H: 14.9, I: 11.9, J: 10.2, K: 11.9, L: 11.9, M: 15.2, N: 14.2, O: 10.1, P: 11.8, Q: 9.9 };
+  const XL = { B: 5.1, C: 12.4, D: 43.6, E: 38, F: 16.6, G: 13.3, H: 11.7, I: 13.6, J: 9.4, K: 11.7, L: 14.3, M: 16.7, N: 18.6, O: 14.7, P: 17.1, Q: 13.9 };
   const LET = Object.keys(XL), XLS = LET.reduce((s, k) => s + XL[k], 0);
   const xDe = c => M + LET.slice(0, LET.indexOf(c)).reduce((s, k) => s + XL[k], 0) * CW / XLS;
   const span = (a, b) => [xDe(a), LET.slice(LET.indexOf(a), LET.indexOf(b) + 1).reduce((s, k) => s + XL[k], 0) * CW / XLS];
@@ -57,10 +57,7 @@
     const its = A.itensValidos(f);
     return its.map((i, n) => {
       const cert = /^PENDENTE/i.test(A.textoCert(f, i)) ? "PENDENTE" : A.textoCert(f, i);
-      /* Rev.03 não tem coluna de romaneio: no recebimento por romaneio, ele vai na coluna da nota */
-      const doc = f.tipo === "ROM" ? (f.romaneio ? "ROM " + f.romaneio : "N/A") : (f.nf || "");
-      const ped = i.pc ? i.pc + (i.itemPc ? "/" + i.itemPc : "") : (f.pedido || "");
-      return [String(n + 1), i.descricao, i.tag || "", doc, ped, cert, (A.normUnd ? A.normUnd(i.und) : i.und) || "",
+      return [String(n + 1), i.descricao, i.tag || "", f.tipo === "ROM" ? "N/A" : (f.nf || ""), f.romaneio || "", cert, (A.normUnd ? A.normUnd(i.und) : i.und) || "",
         A.fmtQtd(i.qtd), A.fmtData(f.dataRecebimento), f.fornecimento || "", f.fornecedor || "", i.local || "", A.confRec(i)];
     });
   }
@@ -78,40 +75,36 @@
     return partes.join("\n");
   }
 
-  const ASSINATURAS = [["producao", "PRODUÇÃO MILPLAN"], ["qualidade", "INSPETOR QUALIDADE MILPLAN"], ["engenharia", "ENGENHEIRO QUALIDADE MILPLAN"], ["fiscalizacao", "FISCALIZAÇÃO ANGLO"]];
   function folha(doc, A, f, linhas, nFolha, totFolhas, cfg) {
     const L = window.AMR_LOGOS || {};
     doc.setDrawColor(0); doc.setLineWidth(0.25); doc.setTextColor(0);
     let y = M;
-    /* Cabeçalho: logo Anglo B:D | título E:N (com o código embaixo) | logo Milplan O:Q */
-    const hCab = 24, hCod = 6;
+    /* Cabeçalho (linhas 2-4): logo Anglo B:D | título E:N | logo Milplan O:Q */
+    const hCab = 22;
     const [xL, wL] = span("B", "D"), [xT, wT] = span("E", "N"), [xR, wR] = span("O", "Q");
     caixa(doc, xL, y, wL, hCab); caixa(doc, xT, y, wT, hCab); caixa(doc, xR, y, wR, hCab);
     if (L.anglo) { const lw = Math.min(wL - 10, 46), lh = lw * 76 / 192; doc.addImage(L.anglo, "PNG", xL + (wL - lw) / 2, y + (hCab - lh) / 2, lw, lh); }
     if (L.milplan) { const lh = hCab - 5, lw = lh * 221 / 172; doc.addImage(L.milplan, "PNG", xR + (wR - lw) / 2, y + 2.5, lw, lh); }
-    texto(doc, "FICHA DE INSPEÇÃO E RECEBIMENTO DE MATERIAIS", xT, y, wT, hCab - hCod, { al: "c", fs: FS.titulo, b: true });
-    texto(doc, "CÓDIGO DO DOCUMENTO: " + A.DOC_FICHA, xT, y + hCab - hCod, wT, hCod, { al: "c", fs: FS.campo });
+    texto(doc, "FICHA DE INSPEÇÃO E RECEBIMENTO DE MATERIAIS", xT, y, wT, hCab, { al: "c", fs: FS.titulo, b: true });
     y += hCab;
-    const ctr = cfg.ctr || {};
-    /* Escopo B:M | Ficha N:Q */
-    const r1 = 6.5, r2 = 6, r3 = 6;
-    let [xa, wa] = span("B", "M"), [xb, wb] = span("N", "Q");
-    caixa(doc, xa, y, wa, r1); caixa(doc, xb, y, wb, r1);
-    campo(doc, "Escopo:", ctr.escopoFicha || ctr.escopo || A.ESCOPO, xa, y, wa, r1, 7.5);
-    campo(doc, "FICHA Nº:", f.numero, xb, y, wb, r1, 7.5);
+    /* Linhas 5-7: B:D | E:M | N:Q  e  Escopo B:L | Projeto M:O | Folha P:Q */
+    const r1 = 6, r2 = 10, r3 = 6.5;
+    const [xA, wA] = span("B", "D"), [xB, wB] = span("E", "M"), [xC, wC] = span("N", "Q");
+    caixa(doc, xA, y, wA, r1); caixa(doc, xB, y, wB, r1); caixa(doc, xC, y, wC, r1);
+    campo(doc, "CONTRATO Nº:", cfg.ctr ? cfg.ctr.numero || "" : A.CONTRATO, xA, y, wA, r1);
+    texto(doc, "CÓDIGO DO DOCUMENTO", xB, y, wB, r1, { fs: FS.campo, b: true, al: "c" });
+    campo(doc, "FICHA Nº:", f.numero, xC, y, wC, r1);
     y += r1;
-    /* Cliente B:H | Contrato I:M | Obra N:Q */
-    const [xc, wc] = span("B", "H"), [xd, wd] = span("I", "M"), [xe, we] = span("N", "Q");
-    caixa(doc, xc, y, wc, r2); caixa(doc, xd, y, wd, r2); caixa(doc, xe, y, we, r2);
-    campo(doc, "CLIENTE:", A.CLIENTE || "ANGLO AMERICAN", xc, y, wc, r2);
-    campo(doc, "CONTRATO Nº:", ctr.numero ?? A.CONTRATO, xd, y, wd, r2);
-    campo(doc, "OBRA:", ctr.codObra || "", xe, y, we, r2);
+    caixa(doc, xA, y, wA, r2); caixa(doc, xB, y, wB, r2); caixa(doc, xC, y, wC, r2);
+    campo(doc, "OBRA:", cfg.ctr ? cfg.ctr.obra : A.OBRA, xA, y, wA, r2);
+    texto(doc, A.DOC_FICHA, xB, y, wB, r2, { fs: FS.codigo, b: true, al: "c" });
+    campo(doc, "RESPONSÁVEL POR ESTE DOCUMENTO:", cfg.responsavel, xC, y, wC, r2, 7);
     y += r2;
-    /* Procedimento B:H | Responsável I:M | Folha N:Q */
-    caixa(doc, xc, y, wc, r3); caixa(doc, xd, y, wd, r3); caixa(doc, xe, y, we, r3);
-    campo(doc, "PROCEDIMENTO DE REFERÊNCIA:", A.PROCEDIMENTO_FICHA || "447.OPE.IT-01 Recebimento, Armazenamento, Controle e Preservação de Materiais", xc, y, wc, r3);
-    campo(doc, "RESPONSÁVEL POR ESTE DOCUMENTO:", cfg.responsavel, xd, y, wd, r3);
-    campo(doc, "FOLHA:", `${nFolha}/${totFolhas}`, xe, y, we, r3);
+    const [xE, wE] = span("B", "L"), [xP, wP] = span("M", "O"), [xF, wF] = span("P", "Q");
+    caixa(doc, xE, y, wE, r3); caixa(doc, xP, y, wP, r3); caixa(doc, xF, y, wF, r3);
+    campo(doc, "Escopo:", cfg.ctr ? cfg.ctr.escopo : A.ESCOPO, xE, y, wE, r3);
+    campo(doc, "Projeto N° Cliente:", cfg.projetoCliente, xP, y, wP, r3);
+    texto(doc, `FOLHA: ${nFolha}/${totFolhas}`, xF, y, wF, r3, { fs: FS.campo, b: true });
     y += r3;
     /* Tabela */
     const hTit = 8, hLin = 7.0;
@@ -173,8 +166,8 @@
     y += hLeg;
     /* Assinaturas */
     const hAssT = 5, hAss = H - M - y - hAssT;
-    const SP = [span("B", "D"), span("E", "G"), span("H", "L"), span("M", "Q")], wS = SP.map(z => z[1]);
-    const nomes = ASSINATURAS;
+    const SP = [span("B", "E"), span("F", "L"), span("M", "Q")], wS = SP.map(z => z[1]);
+    const nomes = [["producao", "PRODUÇÃO MILPLAN"], ["qualidade", "QUALIDADE MILPLAN"], ["fiscalizacao", "FISCALIZAÇÃO ANGLO"]];
     x = M;
     nomes.forEach(([k, t], i) => {
       caixa(doc, x, y, wS[i], hAssT); texto(doc, t, x, y, wS[i], hAssT, { fs: FS.ass, b: true, al: "c" });
@@ -207,5 +200,5 @@
     const doc = f.tipo === "ROM" ? "Romaneio " + f.romaneio : "NF " + f.nf + " - " + f.fornecedor;
     return limpo(`447.OPE.FP-01 - Ficha ${f.numero} - ${doc}`).slice(0, 150) + ".pdf";
   }
-  window.FICHA_PDF = { gerar, nomeArquivo, linhas: linhasDaFicha, observacao, ASSINATURAS, ITENS_POR_FOLHA };
+  window.FICHA_PDF = { gerar, nomeArquivo, linhas: linhasDaFicha, observacao, ITENS_POR_FOLHA };
 })();
