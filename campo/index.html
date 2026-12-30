@@ -358,6 +358,15 @@ header.top{border-bottom:0!important;box-shadow:none!important}
         </div>
         <input id="dlArquivo" type="file" accept=".xlsx,.xls" hidden>
       </div>
+      <div class="block" data-tipo="ROM" id="lmBlock">
+        <h3><span class="n">✓</span>Lista de materiais (RM)</h3>
+        <div class="dl" id="lm"><div class="dl-st">Digite o nº da RM para ver os itens na Lista de materiais.</div></div>
+        <div class="shot-btns">
+          <button class="btn" type="button" id="btnLm">Buscar na Lista de materiais</button>
+          <label class="btn ghost" for="lmArquivo" id="lblLmArq">Carregar lista de materiais</label>
+        </div>
+        <input id="lmArquivo" type="file" accept=".xlsx,.xlsm,.xls,.csv" hidden>
+      </div>
 
 
       <div class="block">
@@ -425,6 +434,7 @@ header.top{border-bottom:0!important;box-shadow:none!important}
 <script src="../assets/vendor/xlsx.mini.min.js"></script>
 <script src="../assets/vendor/msal-browser.min.js"></script>
 <script src="../assets/diligenciamento.js"></script>
+<script src="../assets/listamat.js"></script>
 <script src="../assets/exemplo-docs.js"></script>
 <script src="../assets/dados.js"></script>
 <script src="../assets/vendor/firebase-app-compat.js"></script>
@@ -1041,9 +1051,57 @@ function dlAuto(){clearTimeout(dlT);dlT=setTimeout(()=>{const nf=$("nf").value.t
   if(!D||(!D.configurado()&&!D.fonteAtual())){dlStatus("Para buscar os itens desta NF, carregue a planilha de Diligenciamento do dia (botão abaixo). Ela fica guardada até amanhã.","warn");return}
   dlUlt=chave;buscarDilig(true)},900)}
 $("nf").addEventListener("input",dlAuto);$("nf").addEventListener("change",dlAuto);$("fornecedor").addEventListener("change",dlAuto);
-/* A Lista de materiais NÃO fica no celular: o escritório completa os itens da RM sozinho.
-   Apaga qualquer cópia que tenha ficado guardada aqui por versões anteriores. */
-try{indexedDB.deleteDatabase("nx_listamat")}catch(e){}
+/* ---------- RM: análise dos itens pela Lista de materiais (igual ao Diligenciamento na NF) ----------
+   A lista é carregada uma vez no aparelho (fica guardada até ser trocada). Ao digitar o nº da RM,
+   aparecem os itens dela para marcar o que chegou e a quantidade entregue. */
+const LM=window.NXLM;let lmRes=null,lmSel=new Set(),lmUlt="";
+function lmStatus(html,cls,spin){$("lm").innerHTML=`<div class="dl-st ${cls||""}">${spin?'<span class="spin"></span>':""}<span>${html}</span></div>`}
+function lmInfoTxt(){const i=LM&&LM.info();return i?`${esc(i.nome)} · ${(i.total||0).toLocaleString("pt-BR")} linhas · carregada em ${new Date(i.carregadaEm).toLocaleDateString("pt-BR")}`:""}
+function resetLm(){lmRes=null;lmSel=new Set();lmUlt="";if(!LM){$("lmBlock").hidden=true;return}
+  const i=LM.info();$("lblLmArq").textContent=i?"Trocar lista de materiais":"Carregar lista de materiais";
+  lmStatus(i?`✓ Lista de materiais no aparelho (${lmInfoTxt()}). Digite o nº da RM.`:"Carregue a <b>Lista de materiais</b> (Lista - Retirada de Material) uma vez: ela fica guardada no aparelho até ser trocada.",i?"ok":"")}
+if(LM)LM.restaurar().then(()=>{if(!lmRes)resetLm()}).catch(()=>resetLm());else resetLm();
+function buscarLm(auto){
+  if(!LM)return;const rm=$("romaneioA").value.trim();
+  if(!rm){if(!auto){toast("Informe o nº da RM.",true);$("romaneioA").focus()}return}
+  if(!LM.info()){if(!auto)toast("Carregue a Lista de materiais primeiro.",true);resetLm();return}
+  const l=LM.doRomaneio(rm,true);
+  if(!l.length){lmStatus(`RM ${esc(rm)} não encontrada na Lista de materiais. Confira o número ou preencha os itens manualmente.<br><span style="opacity:.8">${lmInfoTxt()}</span>`,"bad");lmRes=null;return}
+  lmRes={rm,itens:l};lmSel=new Set(l.map((_,i)=>i));mostrarLm();
+}
+const lmNum=v=>{const n=parseFloat(String(v??"").replace(",","."));return isNaN(n)?String(v??""):String(+n.toFixed(3))};
+function mostrarLm(){
+  const r=lmRes;
+  $("lm").innerHTML=`<div class="dl-st ok"><span><b>${r.itens.length} ${r.itens.length===1?"item":"itens"}</b> na RM ${esc(r.rm)}<br><span style="opacity:.8">${lmInfoTxt()}</span></span></div>
+    <div class="dl-list">${r.itens.map((it,i)=>`<label class="dl-it"><input type="checkbox" data-lm="${i}" ${lmSel.has(i)?"checked":""}><span class="d">${esc(it.descricao||it.tag||"")}</span>
+      <span class="m"><span><b>${esc(it.tag||"")}</b></span>${it.desenho?`<span>${esc(it.desenho)}</span>`:""}${it.local?`<span>${esc(it.local)}</span>`:""}<span class="dlq">Entregue: <input type="number" inputmode="decimal" min="0" step="any" data-lmq="${i}" value="${esc(lmNum(it.qtd))}" aria-label="Quantidade entregue">${dlUndSel({un:it.und},"lm"+i)}<em>lista: ${esc(lmNum(it.qtd)||"—")} ${esc(A.normUnd(it.und||""))}</em></span><span class="dif" data-lmqd="${i}"></span></span></label>`).join("")}</div>
+    <button class="btn primary" type="button" id="btnUsarLm">Preencher itens selecionados</button>`;
+  $("lm").querySelectorAll("[data-lm]").forEach(c=>c.onchange=()=>{const i=+c.dataset.lm;c.checked?lmSel.add(i):lmSel.delete(i)});
+  $("lm").querySelectorAll("[data-lmq]").forEach(q=>{q.onclick=e=>{e.stopPropagation();e.preventDefault();q.focus()};
+    const i=+q.dataset.lmq,it=r.itens[i];q.oninput=()=>{const v=parseFloat(String(q.value).replace(",",".")),lq=parseFloat(String(it.qtd).replace(",","."));
+      const cb=$("lm").querySelector(`[data-lm="${i}"]`);if(q.value!==""&&cb&&!cb.checked){cb.checked=true;lmSel.add(i)}
+      const d=$("lm").querySelector(`[data-lmqd="${i}"]`),dif=!isNaN(v)&&!isNaN(lq)&&v!==lq;q.classList.toggle("dif",dif);if(d)d.textContent=dif?(v<lq?`Faltou ${fmtQ(lq-v)}`:`Veio ${fmtQ(v-lq)} a mais`):""}});
+  $("lm").querySelectorAll('[data-dlu^="lm"]').forEach(u=>u.onclick=e=>e.stopPropagation());
+  $("btnUsarLm").onclick=usarLm;
+}
+function usarLm(){
+  const idx=[...lmSel].sort((a,b)=>a-b);if(!idx.length){toast("Marque pelo menos um item.",true);return}
+  const localP=$("localPadrao").value.trim().toUpperCase(),difs=[];
+  const novos=idx.map(i=>{const it=lmRes.itens[i],q=$("lm").querySelector(`[data-lmq="${i}"]`),us=$("lm").querySelector(`[data-dlu="lm${i}"]`);
+    const qtd=q&&q.value!==""?q.value:lmNum(it.qtd);const und=us&&us.value?us.value:A.normUnd(it.und||"");
+    if(q&&q.value!==""&&lmNum(q.value)!==lmNum(it.qtd))difs.push(`${A.norm(it.descricao||it.tag).slice(0,45)}: entregue ${q.value} de ${it.qtd} da lista`);
+    return {descricao:A.norm(it.descricao||""),tag:it.tag||"",und,qtd,certificado:"",local:localP||A.norm(it.local||""),conf:"C",origem:"listamat",desenho:it.desenho||undefined,qtdLista:it.qtd}});
+  if(difs.length){const o=$("obs");if(o){const txt="Quantidade diferente da RM: "+difs.join("; ")+".";o.value=(o.value.replace(/Quantidade diferente da RM:[^\n]*\n?/,"").trim()+"\n"+txt).trim()}}
+  const vazios=itens.every(x=>!x.descricao&&!x.tag);
+  itens=vazios?novos:[...itens,...novos];
+  renderItens();checarDup();
+  toast(`${novos.length} ${novos.length===1?"item preenchido":"itens preenchidos"} pela Lista de materiais`);
+  $("itens").scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("btnLm").onclick=()=>buscarLm(false);
+var lmT=null;$("romaneioA").addEventListener("input",()=>{clearTimeout(lmT);lmT=setTimeout(()=>{const v=$("romaneioA").value.trim();if(v.replace(/\W/g,"").length<4||v===lmUlt||tipo!=="ROM")return;lmUlt=v;buscarLm(true)},900)});
+$("lmArquivo").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;lmStatus("Lendo a lista "+esc(f.name)+"… pode levar alguns segundos.","",true);
+  try{await LM.carregar(f);toast("Lista de materiais carregada");if($("romaneioA").value.trim())buscarLm(true);else resetLm()}catch(err){lmStatus("Não consegui ler a lista: "+esc(err.message||err),"bad")}};
 
 $("dlArquivo").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;dlStatus("Lendo a planilha "+esc(f.name)+"… pode levar alguns segundos.","",true);
   try{const x=await D.carregarArquivoLocal(f);toast(`Planilha carregada: ${x.registros.length.toLocaleString("pt-BR")} linhas`);if($("nf").value)buscarDilig(true);else dlStatus("✓ Planilha carregada ("+fonteTxt(D.fonteAtual())+"). Fica guardada até amanhã. Agora escaneie ou digite a NF.","ok");$("lblDlArq").textContent="Trocar planilha"}

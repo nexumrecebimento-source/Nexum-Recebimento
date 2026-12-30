@@ -721,13 +721,25 @@ function renderPainel(){
   NXDASH.listaBarras($("chCmc"),Object.entries(m.porCmc).sort((a,b)=>b[1]-a[1]),{unid:"itens",vazio:"Nenhum material crítico no período."});
   $("dgrid").classList.add("viz");
   /* quadro de atenção (fichas reais) */
+  /* 5.1 itens pendentes de recebimento: diligenciamento (NF sem pré-nota, contas de obra do plano de contas), por NF */
+  const colPendReceb=()=>{
+    const dl=window.DILIG&&window.DILIG.pendentesRecebimento?window.DILIG.pendentesRecebimento():null;
+    if(!dl)return `<div class="col"><h3>Pendente de recebimento<span class="cnt">–</span></h3><div class="list"><div class="empty" style="padding:14px">Carregue a planilha do diligenciamento para ver as NFs com itens ainda sem pré-nota.<br><button class="btn" type="button" id="btnDlPainel" style="margin-top:8px">Carregar diligenciamento</button></div></div></div>`;
+    const jaNoNexum=new Set(fichas.filter(f=>f.nf).map(f=>String(f.nf).replace(/\D/g,"").replace(/^0+/,"")));
+    const l=dl.nfs.filter(g=>!jaNoNexum.has(g.nf));
+    return `<div class="col"><h3>Pendente de recebimento<span class="cnt">${l.length}</span></h3><div class="list">${l.length?l.slice(0,6).map(g=>`<div class="card sem_acao" style="cursor:default"><div class="c-top"><span class="nf">NF ${esc(g.nf)}</span></div><b>${esc(g.nomeForn||"Fornecedor")}</b><small>${g.itens.length} ${g.itens.length===1?"item":"itens"} sem pré-nota · PC ${esc(g.pcs.slice(0,2).join(", "))}${g.pcs.length>2?"…":""}</small></div>`).join("")+(l.length>6?`<div class="empty" style="padding:8px">+ ${l.length-6} NF(s)</div>`:""):`<div class="empty" style="padding:16px">Nenhuma NF pendente.</div>`}${dl.porConta?"":`<div class="empty" style="padding:8px;font-size:.75rem">A planilha não tem a coluna de conta contábil: filtrei pelos materiais (código MT).</div>`}</div></div>`;
+  };
   const col=(tit,l)=>`<div class="col"><h3>${tit}<span class="cnt">${l.length}</span></h3><div class="list">${l.length?l.slice(0,6).map(card).join(""):`<div class="empty" style="padding:16px">Nada aqui.</div>`}</div></div>`;
   const aConf=fichas.filter(f=>f.status!=="sem_acao"&&f.status!=="finalizado"&&A.conf(f).situacao==="pendente");
   const devol=fichas.filter(f=>A.conf(f).situacao==="devolvida");
   const ord=l=>l.sort((a,b)=>(a.dataRecebimento||"").localeCompare(b.dataRecebimento||""));
-  $("cols").innerHTML=col("A conferir",ord(aConf))+col("Com informação faltando",ord(fichas.filter(f=>f.status!=="finalizado"&&NXIMP.faltantes(f).some(x=>x.tipo==="falta"))))+col("Sem ação",ord(fichas.filter(f=>f.status==="sem_acao")))+col("Certificado pendente",ord(fichas.filter(f=>f.status==="cert_pendente")));
+  $("cols").innerHTML=col("A conferir",ord(aConf))+col("Com informação faltando",ord(fichas.filter(f=>f.status!=="finalizado"&&NXIMP.faltantes(f).some(x=>x.tipo==="falta"))))+colPendReceb()+col("Certificado pendente",ord(fichas.filter(f=>f.status==="cert_pendente")));
   bind($("cols"));
+  const bdl=$("btnDlPainel");if(bdl)bdl.onclick=()=>{const inp=document.createElement("input");inp.type="file";inp.accept=".xlsx,.xls";inp.onchange=async()=>{const f=inp.files[0];if(!f)return;try{await window.DILIG.carregarArquivoLocal(f);toast("Diligenciamento carregado");renderPainel()}catch(e){toast(e.message,true)}};inp.click()};
 }
+
+/* planilha do diligenciamento carregada hoje neste computador: volta sozinha para o painel */
+if(window.DILIG&&DILIG.restaurarDoDia)DILIG.restaurarDoDia().then(ok=>{if(ok)try{renderPainel()}catch(e){}});
 
 /* fichas (tabela) */
 const CHIPS={todas:"Todas",...Object.fromEntries(A.ORDEM_STATUS.map(s=>[s,A.STATUS[s].rotulo]))};

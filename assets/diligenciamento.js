@@ -26,7 +26,7 @@
     pc: "PEDIDO COMPRAS", itemPc: "ITEM PEDIDO COMPRAS", codForn: "FORNECEDOR", nomeForn: "NOME FORNECEDOR",
     un: "UN", qtd: "QTDE.", codigo: "CODIGO PRODUTO", descricao: "DESCRICAO DO MATERIAL", descComp: "DESCRICAO COMPLEMENTAR",
     obs: "OBSERVACOES", qtdPend: "QTDE. PENDENTE", status: "STATUS", nf: "Nº NF", qtdReceb: "QTDE. RECEB (PRENOTA)",
-    dataPrenota: "DATA EMISSAO (PRENOTA)", solicitante: "SOLICITANTE", rm: "Nº RM", comprador: "COMPRADOR"
+    dataPrenota: "DATA EMISSAO (PRENOTA)", solicitante: "SOLICITANTE", rm: "Nº RM", comprador: "COMPRADOR", conta: "CONTA CONTABIL"
   };
 
   /* Família pelo prefixo do código do produto */
@@ -53,6 +53,8 @@
     for (const [k, nome] of Object.entries(COLS)) {
       let i = cab.indexOf(norm(nome));
       if (i < 0 && k === "nf") i = cab.findIndex(c => /^N.? NF$/.test(c));
+      /* conta contábil: aceita "CONTA CONTÁBIL", "CONTA", "C. CONTABIL", "CONTA ORÇAMENTÁRIA"… */
+      if (i < 0 && k === "conta") i = cab.findIndex(c => /^(C\.? ?)?CONTA\b/.test(c.normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
       pos[k] = i;
     }
     const faltando = ["pc", "itemPc", "nomeForn", "qtd", "codigo", "descricao", "nf", "status"].filter(k => pos[k] < 0);
@@ -66,7 +68,7 @@
         un: String(g("un")).trim(), qtd: num(g("qtd")), codigo: String(g("codigo")).trim(), descricao: String(g("descricao")).trim(),
         descComp: String(g("descComp")).trim(), obs: String(g("obs")).trim(), qtdPend: num(g("qtdPend")), status: String(g("status")).trim(),
         nf: nfNum(g("nf")), qtdReceb: num(g("qtdReceb")), dataPrenota: g("dataPrenota") instanceof Date ? g("dataPrenota").toISOString().slice(0, 10) : String(g("dataPrenota") || ""),
-        solicitante: String(g("solicitante") || "").trim(), rm: String(g("rm") || "").trim()
+        solicitante: String(g("solicitante") || "").trim(), rm: String(g("rm") || "").trim(), conta: String(g("conta") || "").replace(/\D/g, "")
       };
       const k = reg.pc + "|" + reg.itemPc + "|" + reg.nf;
       if (vistos.has(k)) continue;
@@ -268,8 +270,25 @@
   async function pendentesDoFornecedor(codForn) { const f = await obterFonte(); return ordenar(f.registros.filter(r => r.codForn === codForn && /PENDENTE|PARCIAL|NAO INICIADO/i.test(norm(r.status)) && r.familia.recebe)); }
   async function itensNFFornecedor(nf, codForn) { const f = await obterFonte(); return ordenar(f.registros.filter(r => r.nf === nfNum(nf) && r.codForn === codForn)); }
   const ordenar = l => l.slice().sort((a, b) => (a.pc + a.itemPc).localeCompare(b.pc + b.itemPc));
+  /* Contas do "Plano de contas das obras" (Rev. 08-02) marcadas em vermelho = material de aplicação na obra.
+     Só itens dessas contas entram em "Itens pendentes de recebimento". */
+  const CONTAS_OBRA = ["411040050", "411040051", "411050002", "411050004", "411050005", "411050006", "411050007", "411050008", "411050010", "411050011", "411050012", "411050050", "411050051"];
+  /* Itens com NF emitida e ainda sem pré-nota, das contas de obra, agrupados por NF */
+  function pendentesRecebimento() {
+    if (!fonte || !fonte.registros) return null;
+    const temConta = fonte.registros.some(r => r.conta);
+    const semPrenota = r => r.nf && !String(r.dataPrenota || "").trim() && !(Number(r.qtdReceb) > 0);
+    const daObra = r => temConta ? CONTAS_OBRA.includes(r.conta) : r.familia.recebe && r.familia.id === "material";
+    const grupos = {};
+    fonte.registros.filter(r => semPrenota(r) && daObra(r)).forEach(r => {
+      const k = r.nf + "|" + r.codForn;
+      (grupos[k] = grupos[k] || { nf: r.nf, codForn: r.codForn, nomeForn: r.nomeForn, pcs: new Set(), itens: [] }).itens.push(r);
+      grupos[k].pcs.add(r.pc);
+    });
+    return { porConta: temConta, nfs: Object.values(grupos).map(g => ({ ...g, pcs: [...g.pcs] })).sort((a, b) => b.itens.length - a.itens.length) };
+  }
 
-  window.DILIG = { restaurarDoDia, parecido, pasta: pastaApi, CFG, configurado, buscar, carregarArquivoLocal, pendentesDoFornecedor, itensNFFornecedor, familia, indexar,
+  window.DILIG = { pendentesRecebimento, CONTAS_OBRA, restaurarDoDia, parecido, pasta: pastaApi, CFG, configurado, buscar, carregarArquivoLocal, pendentesDoFornecedor, itensNFFornecedor, familia, indexar,
     fonteAtual: () => (fonte && !(fonte.tipo === "local" && fonte.dia && fonte.dia !== hojeLocal())) ? { tipo: fonte.tipo, nome: fonte.nome, modificado: fonte.modificado, total: fonte.registros.length } : null,
     contaAtual: () => conta ? (conta.name || conta.username) : "", iniciarMsal: () => configurado() ? iniciarMsal() : Promise.resolve(null) };
 })();
