@@ -4,7 +4,8 @@
   const CONTRATO = "4600042164";
   const OBRA = "Serviços de Obras Civis e Montagem Eletromecânica Relacionados à Retomada da Implantação do Projeto Flotação Recleaner";
   const ESCOPO = "Obras Civis e Montagem Eletromecânica relacionados à retomada da implantação do Projeto Flotação Recleaner - Alvorada de Minas/MG";
-  const DOC_FICHA = "447.OPE.FP-01 Rev.02";
+  const DOC_FICHA = "447.OPE.FP-01 Rev.02";  /* revisão das fichas já feitas (sem f.rev) */
+  const REV_FICHA_NOVA = "03";  /* fichas criadas a partir de agora saem na Rev.03 */
   const DOC_MAPA = "447.QUA.FP-11";
   const FICHA_INICIAL = 2291;
   /* Contratos: cada um com seus registros, numeração e mapa próprios */
@@ -29,7 +30,8 @@
   /* Condição do recebimento: só C ou NC. "N/A" antigo vira C (o N/A pertence ao certificado, não ao recebimento) */
   const CONF_REC = { C: "Conforme", NC: "Não conforme" };
   const confRec = i => i.conf === "NA" ? "C" : (i.conf || "");
-  const UNIDADES = ["PÇ", "PC", "UND", "UN", "M", "KG", "TO", "GL", "LT", "L", "CJ", "PAR", "CX", "M²", "M³", "M3", "VB", "TB", "SC", "RL", "BR", "PT"];
+  /* unidades conforme ABNT NBR ISO 80000 (lista definida pela obra) */
+  const UNIDADES = ["UN", "PC", "m", "cm", "mm", "m²", "m³", "kg", "g", "t", "L", "mL", "in", "BR", "CH", "RL", "BOB", "CAR", "CJ", "KIT", "JG", "PAR", "CX", "PCT", "SC", "FD", "BD", "GL", "LA", "TB"];
   const MOTIVOS = {
     foto: "Foto ilegível ou incompleta",
     doc_divergente: "Dados do documento divergentes (nº, fornecedor, data)",
@@ -54,8 +56,13 @@
   const hoje = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
   const fmtData = s => s ? s.slice(0, 10).split("-").reverse().join("/") : "—";
   /* unidade: grafias de tonelada viram "T" (padrão do sistema) */
-  /* tonelada = "TO" (sigla padrão); grafias antigas (T, TN, TON, TONELADA) viram TO */
-  const normUnd = u => { const x = norm(u); return /^(T|TN|TO|TON|TONS|TONELADAS?)\.?$/.test(x) ? "TO" : x; };
+  /* grafias antigas ou do fornecedor viram a sigla da lista (ex.: UND→UN, PÇ→PC, KG→kg, TO→t, LT→L, M2→m²) */
+  const UND_SIN = { UN: "UN", UND: "UN", UNID: "UN", UNIDADE: "UN", PC: "PC", "PÇ": "PC", PCS: "PC", PECA: "PC", M: "m", MT: "m", MTS: "m", METRO: "m", CM: "cm", MM: "mm",
+    M2: "m²", "M²": "m²", M3: "m³", "M³": "m³", KG: "kg", KGS: "kg", G: "g", GR: "g", T: "t", TN: "t", TO: "t", TON: "t", TONS: "t", TONELADA: "t", TONELADAS: "t",
+    L: "L", LT: "L", LTS: "L", LITRO: "L", ML: "mL", IN: "in", POL: "in", BR: "BR", BARRA: "BR", CH: "CH", CHAPA: "CH", RL: "RL", ROLO: "RL", BOB: "BOB", BOBINA: "BOB",
+    CAR: "CAR", CARRETEL: "CAR", CJ: "CJ", CONJ: "CJ", CONJUNTO: "CJ", KIT: "KIT", JG: "JG", JOGO: "JG", PAR: "PAR", CX: "CX", CAIXA: "CX", PCT: "PCT", PACOTE: "PCT",
+    SC: "SC", SACO: "SC", FD: "FD", FARDO: "FD", BD: "BD", BALDE: "BD", GL: "GL", GALAO: "GL", LA: "LA", LATA: "LA", TB: "TB", TUBO: "TB" };
+  const normUnd = u => { const x = norm(u).replace(/\.$/, ""); return UND_SIN[x] || x; };
   const fmtQtd = n => (n === "" || n == null) ? "" : Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
   /* ---------- Chave de acesso da NF-e (código de barras de 44 dígitos do DANFE) ---------- */
@@ -364,7 +371,7 @@
       const agora = new Date().toISOString();
       const i = todas.findIndex(o => o.id === f.id);
       if (i >= 0) todas[i] = { ...todas[i], ...f, atualizadoEm: agora };
-      else { f.id = f.id || "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); f.numero = f.numero || proximoNumero(todas, cadastros.fichaInicial(), f.contrato); f.criadoEm = agora; f.atualizadoEm = agora; todas.push(f); }
+      else { f.id = f.id || "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); f.rev = f.rev || REV_FICHA_NOVA; f.numero = f.numero || proximoNumero(todas, cadastros.fichaInicial(), f.contrato); f.criadoEm = agora; f.atualizadoEm = agora; todas.push(f); }
       gravar(); avisar(); return f;
     },
     /* grava várias fichas de uma vez (preenchimento automático) sem checar duplicidade */
@@ -469,6 +476,6 @@
     return { manha: "Que bom ter você por aqui. Vamos manter tudo em ordem hoje?", tarde: "Seguimos firmes. Vamos fechar o dia com tudo em ordem?", noite: "Ainda por aqui? Vamos deixar tudo pronto para amanhã." }[periodo()];
   }
   function dataLonga() { const d = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); return d.charAt(0).toUpperCase() + d.slice(1); }
-  window.AMR = { emailsFornecedor, emailsInternos, certSit, confRec, CONF_REC, normUnd, cobrancasPorFornecedor, montarEmailCobrancaFornecedor, saudacao, fraseDoDia, dataLonga, CONTRATOS, ctrDe, textoCert, certSituacao, autoStatus, anexarCertificado, temCert, CMC, LEGENDA_CMC, materialCritico, exigeCert, STATUS_ITEM, statusItem, semCertificado, pendentesDeCobranca, montarEmailCobranca, registrarCobranca, registrar: marcarConferencia, lerChaveNFe, soCnpj, MOTIVOS, CONFER, conf, marcarConferencia, GRUPOS, cadastros, destinatariosCertPendente, emailOk, CONTRATO, OBRA, ESCOPO, DOC_FICHA, DOC_MAPA, FICHA_INICIAL, TIPOS, STATUS, ORDEM_STATUS, CONF, UNIDADES, OBS_ANGLO, COLS_MAPA,
+  window.AMR = { REV_FICHA_NOVA, emailsFornecedor, emailsInternos, certSit, confRec, CONF_REC, normUnd, cobrancasPorFornecedor, montarEmailCobrancaFornecedor, saudacao, fraseDoDia, dataLonga, CONTRATOS, ctrDe, textoCert, certSituacao, autoStatus, anexarCertificado, temCert, CMC, LEGENDA_CMC, materialCritico, exigeCert, STATUS_ITEM, statusItem, semCertificado, pendentesDeCobranca, montarEmailCobranca, registrarCobranca, registrar: marcarConferencia, lerChaveNFe, soCnpj, MOTIVOS, CONFER, conf, marcarConferencia, GRUPOS, cadastros, destinatariosCertPendente, emailOk, CONTRATO, OBRA, ESCOPO, DOC_FICHA, DOC_MAPA, FICHA_INICIAL, TIPOS, STATUS, ORDEM_STATUS, CONF, UNIDADES, OBS_ANGLO, COLS_MAPA,
     norm, normForn, hoje, fmtData, fmtQtd, chaveDoc, duplicada, msgDuplicada, proximoNumero, itensValidos, pendencias, linhasMapa, csvMapa, store };
 })();

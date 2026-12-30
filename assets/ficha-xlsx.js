@@ -122,7 +122,8 @@
       }
     }
     const usados = new Set();
-    fichas.forEach(f => aba(wb, A, f, cfg || {}, logos, nomeAba(f, usados)));
+    /* cada ficha na revisão em que foi criada: Rev.03 (novas) ou Rev.02 (já feitas) */
+    fichas.forEach(f => (f.rev === "03" && window.FICHA_XLSX_R03 ? window.FICHA_XLSX_R03.aba : aba)(wb, A, f, cfg || {}, logos, nomeAba(f, usados)));
     return wb.xlsx.writeBuffer();
   }
   async function gerar(A, fichas, cfg, nomeArquivo) {

@@ -17,6 +17,24 @@
 /* App de campo: uma coluna, alvos de toque grandes, barra de ação fixa no rodapé */
 html{padding-top:env(safe-area-inset-top,0px)}
 .wrap{max-width:640px}
+/* quadro de certificados por item: vê e preenche tudo numa lista só */
+.qc{border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden;margin-bottom:12px}
+.qc-h{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.qc-h b{font-size:.95rem}.qc-h .qc-res{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.qc-pill{font:600 .72rem var(--f-body,inherit);padding:3px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.qc-pill.ok{color:var(--ok);border-color:var(--ok)}.qc-pill.pend{color:var(--warn);border-color:var(--warn);background:var(--warn-bg)}.qc-pill.na{color:var(--muted)}
+.qc-row{display:grid;grid-template-columns:28px 1fr;gap:6px 10px;padding:9px 12px;border-bottom:1px solid var(--line);align-items:center}
+.qc-row:last-child{border-bottom:0}.qc-row.pend{background:var(--warn-bg)}
+.qc-n{font:700 .8rem var(--f-mono,monospace);color:var(--muted);text-align:center}
+.qc-d{min-width:0}.qc-d b{display:block;font-size:.84rem;line-height:1.3}.qc-d small{color:var(--muted);font-size:.74rem}
+.qc-c{grid-column:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.qc-c input[type=text]{flex:1;min-width:120px;min-height:38px}
+.qc-c label{display:flex;gap:5px;align-items:center;font-size:.78rem;white-space:nowrap}
+.qc-c label input{width:18px;height:18px;min-height:0}
+.qc-c .lnk{font-size:.78rem}
+.itens-lista{display:grid;gap:10px}
+.item.pisca{outline:3px solid var(--accent);outline-offset:2px;transition:outline .3s}
+
 main{padding-block:16px calc(110px + env(safe-area-inset-bottom,0px))}
 .start{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .go{display:grid;gap:6px;align-content:end;min-height:138px;padding:16px;border-radius:16px;border:0;text-align:left;cursor:pointer;font:inherit;color:#fff;background:linear-gradient(145deg,#2d8cff 0%,#1f6fd6 100%);position:relative;overflow:hidden;box-shadow:0 10px 24px rgba(31,111,214,.28)}
@@ -212,6 +230,21 @@ body.consulta .nx-consulta{display:block}
 #v-inicio .nx-consulta{margin-top:12px}
 #v-inicio .sec-h{margin-top:22px}
 header.top{border-bottom:0!important;box-shadow:none!important}
+/* computador: layout de PC (tela larga) — mais largura, campos lado a lado e itens em lista */
+@media (min-width:1024px){
+  .wrap{max-width:1240px}
+  .bar .in{max-width:1240px !important}
+  .grid2{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .grid2 .full{grid-column:span 2}
+  .start{grid-template-columns:repeat(4,1fr)}
+  .qc-row{grid-template-columns:36px minmax(0,1.6fr) minmax(0,1.4fr);align-items:center}
+  .qc-c{grid-column:auto}
+  .item{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;column-gap:18px}
+  .item>.item-ref,.item>.item-head,.item>.confnf,.item>.it-desc,.item>.grid2{grid-column:1/-1}
+  .item .grid2{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .item>.certsec{grid-column:1}
+  .item>.f:last-child{grid-column:2;align-self:start}
+}
 </style>
 </head>
 <body>
@@ -307,7 +340,7 @@ header.top{border-bottom:0!important;box-shadow:none!important}
           <div class="f" data-tipo="NF"><label for="nf">Nº da NF</label><input id="nf" inputmode="numeric" autocomplete="off"></div>
           <div class="f" data-tipo="NF"><label for="fornecedor">Fornecedor</label><input id="fornecedor" autocomplete="off" list="listaForn"></div>
           <div class="f" data-tipo="NF"><label for="romaneio">Romaneio (PC-REV)</label><input id="romaneio" placeholder="Ex.: 4166-REV-00" autocomplete="off"></div>
-          <div class="f"><label for="localPadrao">Local de armazenamento</label><input id="localPadrao" placeholder="Ex.: KM 188, PLATÔ-13" title="Vale para todos os itens"></div>
+          <div class="f"><label for="localPadrao">Local de recebimento</label><input id="localPadrao" placeholder="Ex.: KM 188, PLATÔ-13" title="Vale para todos os itens"></div>
           <div class="f full" data-tipo="ROM"><label for="romaneioA">Nº da RM (Romaneio de Materiais)</label><input id="romaneioA" placeholder="Ex.: 1684-FLT-2026" autocomplete="off"><small class="rm-hint">Os itens desta RM são buscados e preenchidos <b>automaticamente no escritório</b>. Só adicione item abaixo se algo chegou com problema (NC) ou faltando.</small></div>
         </div>
         <datalist id="listaForn"></datalist>
@@ -337,7 +370,8 @@ header.top{border-bottom:0!important;box-shadow:none!important}
           <div id="cgCerts" class="cg-list"></div>
           <div class="cg-acoes" id="cgAcoes" hidden><button type="button" class="lnk" id="cgManual">+ Certificado digitado</button><button type="button" class="lnk" id="cgReler">↻ Ler de novo com IA</button></div>
         </div>
-        <div id="itens" style="display:grid;gap:10px"></div>
+        <div class="qc" id="quadroCert" hidden></div>
+        <div id="itens" class="itens-lista"></div>
         <button class="btn" type="button" id="btnItem">+ Adicionar item</button>
         <p class="lbl" id="romNota" style="margin:0;text-transform:none;letter-spacing:0;font-weight:500">No romaneio, item com quantidade entregue 0 não entra na ficha.</p>
       </div>
@@ -508,7 +542,7 @@ function marcarData(){const v=$("data").value;$("data").max=A.hoje();
   else $("dtInfo").textContent="É esta data que vai para a ficha e para os relatórios, e não o dia do lançamento."}
 document.querySelectorAll("[data-dt]").forEach(b=>b.onclick=()=>{$("data").value=diaMenos(+b.dataset.dt);marcarData()});
 $("data").addEventListener("change",marcarData);
-function novoItem(){return{descricao:"",tag:"",und:tipo==="ROM"?"PÇ":"UND",qtd:"",certificado:"",local:$("localPadrao").value.trim().toUpperCase(),conf:"C"}}
+function novoItem(){return{descricao:"",tag:"",und:tipo==="ROM"?"PC":"UN",qtd:"",certificado:"",local:$("localPadrao").value.trim().toUpperCase(),conf:"C"}}
 function localLembrado(){try{return localStorage.getItem("amr_local_padrao")||""}catch(e){return""}}
 function lembrarLocal(v){try{if(v)localStorage.setItem("amr_local_padrao",v)}catch(e){}}
 function abrirNovo(t){
@@ -577,7 +611,31 @@ function montarLocalPadrao(){const inp=$("localPadrao");let sel=$("selLocalPadra
   inp.insertAdjacentHTML("beforebegin",h);ligarSelLocal($("selLocalPadrao"),inp,v=>{lembrarLocal(v);itens.forEach(it=>it.local=v);renderItens()})}
 let locaisAntes="";
 if(A.cadastros.ouvir)A.cadastros.ouvir(c=>{const k=JSON.stringify(c.locais||[]);if(k===locaisAntes)return;locaisAntes=k;try{montarLocalPadrao();if(typeof itens!=="undefined"&&itens.length)renderItens()}catch(e){}});
-function renderItens(){
+function quadroCert(){
+  const box=$("quadroCert");if(!box)return;
+  const lista=itens.map((it,i)=>({it,i})).filter(({it})=>String(it.descricao||it.tag||"").trim()&&!(Number(it.qtd)===0&&it.qtd!==""));
+  if(tipo!=="NF"||lista.length<1){box.hidden=true;box.innerHTML="";return}
+  const sit=it=>{const ex=A.exigeCert({tipo},it),nr=it.certStatus==="nao_recebido",tem=!!(it.certificado||(it.certAnexos||[]).length||it.certDeGeral);
+    return nr?["pend","Sem certificado"]:tem?["ok","Conforme"]:ex?["pend","Pendente"]:["na","N/A"]};
+  const cont={ok:0,pend:0,na:0};lista.forEach(({it})=>cont[sit(it)[0]]++);
+  box.hidden=false;
+  box.innerHTML=`<div class="qc-h"><b>Certificados por item</b><div class="qc-res">${cont.ok?`<span class="qc-pill ok">${cont.ok} conforme</span>`:""}${cont.pend?`<span class="qc-pill pend">${cont.pend} pendente</span>`:""}${cont.na?`<span class="qc-pill na">${cont.na} N/A</span>`:""}</div></div>`+
+    lista.map(({it,i})=>{const [c,t]=sit(it),ex=A.exigeCert({tipo},it),nr=it.certStatus==="nao_recebido";
+      return `<div class="qc-row ${c==="pend"?"pend":""}" data-qi="${i}"><span class="qc-n">${i+1}</span>
+        <div class="qc-d"><b>${esc(it.descricao||"(sem descrição)")}</b><small>${esc(it.tag||"")}${it.tag?" · ":""}${A.fmtQtd(it.qtd)} ${esc(it.und||"")} · <span class="qc-pill ${c}">${t}</span></small></div>
+        <div class="qc-c">${it.certDeGeral?`<span style="font-size:.8rem;color:var(--ok);font-weight:600">✓ ${esc(it.certificado)} (certificado da NF)</span>`:nr?`<span style="font-size:.8rem;color:var(--warn);font-weight:600">Fornecedor será cobrado</span>`:`<input type="text" data-qcert value="${esc(it.certificado||"")}" placeholder="${ex?"Nº do certificado":"Nº (se houver)"}" aria-label="Certificado do item ${i+1}">`}
+          <label><input type="checkbox" data-qex${ex?" checked":""}${nr?" disabled":""}> Exige</label>
+          ${it.certDeGeral?"":`<label><input type="checkbox" data-qsem${nr?" checked":""}> Sem cert.</label>`}
+          <button type="button" class="lnk" data-qir>Ver item</button></div></div>`}).join("");
+  box.querySelectorAll("[data-qi]").forEach(row=>{const i=+row.dataset.qi,it=itens[i];
+    const inp=row.querySelector("[data-qcert]");if(inp)inp.onchange=()=>{it.certificado=inp.value.trim().toUpperCase();if(it.certificado)it.certStatus="recebido";renderItens()};
+    const ex=row.querySelector("[data-qex]");if(ex)ex.onchange=()=>{const card=$("itens").querySelector(`[data-i="${i}"] [data-ex]`);if(card){card.checked=ex.checked;card.dispatchEvent(new Event("change"))}else{it.exigeCertificado=ex.checked;renderItens()}};
+    const sem=row.querySelector("[data-qsem]");if(sem)sem.onchange=()=>{const card=$("itens").querySelector(`[data-i="${i}"] [data-semcert]`);if(card){card.checked=sem.checked;card.dispatchEvent(new Event("change"))}};
+    row.querySelector("[data-qir]").onclick=()=>{const el=$("itens").querySelector(`[data-i="${i}"]`);if(el){el.scrollIntoView({behavior:"smooth",block:"start"});el.classList.add("pisca");setTimeout(()=>el.classList.remove("pisca"),1500)}};
+  });
+}
+function renderItens(){renderItens0();try{quadroCert()}catch(e){console.error(e)}}
+function renderItens0(){
   const und=A.UNIDADES.map(u=>`<option>${u}</option>`).join("");
   $("itens").innerHTML=itens.map((it,i)=>{
     const zero=tipo==="ROM"&&it.qtd!==""&&Number(it.qtd)===0;
@@ -586,13 +644,13 @@ function renderItens(){
       ${it.pc?`<div class="item-ref">${it.origem==="diligenciamento"?'<span class="dl">Diligenciamento</span>':""}<span>PC ${esc(it.pc)}/${esc(it.itemPc)}</span>${it.qtdPedido!==undefined&&it.qtdPedido!==""?`<span>pedido ${A.fmtQtd(it.qtdPedido)} ${esc(it.undPedido||"")}</span>`:""}${it.undPedido&&A.norm(it.undPedido)!==A.norm(it.und)?'<span class="div">unidade diferente do pedido</span>':""}</div>`:""}
       <div class="item-head"><b title="Item ${i+1}">${esc(nomeItem(it,i,46))}</b>${flag?'<span class="pill bad">Corrigir</span>':""}${zero?'<span class="zero-note">0 entregue · fora da ficha</span>':""}${itens.length>1?`<button type="button" class="x" data-del="${i}">Remover</button>`:""}</div>
       ${false&&it.conferirNF?`<div class="confnf"><span>Quantidade e unidade vieram do <b>pedido</b>. Confira com a NF e ajuste se for diferente.</span><button type="button" data-okNF>Confere com a NF</button></div>`:""}
-      <div class="f"><label>Descrição</label><input data-k="descricao" value="${esc(it.descricao)}" autocomplete="off"></div>
+      <div class="f it-desc"><label>Descrição</label><input data-k="descricao" value="${esc(it.descricao)}" autocomplete="off"></div>
       <div class="grid2">
         <div class="f"><label>TAG / código</label><div class="tagwrap"><input data-k="tag" value="${esc(it.tag)}" autocomplete="off"><button type="button" data-scantag="${i}" aria-label="Escanear TAG do item ${i+1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="13" width="4" height="4"/><path d="M13 7h4v4M7 13v4h4"/></svg></button></div></div>
         <div class="f"><label>${tipo==="ROM"?"Qtd. entregue":"Qtd. recebida"}</label><input data-k="qtd" type="number" min="0" step="any" inputmode="decimal" value="${esc(it.qtd)}"></div>
         <div class="f"><label>Unidade</label><select data-k="und">${A.UNIDADES.includes(A.normUnd(it.und))?"":`<option>${esc(it.und)}</option>`}${und}</select></div>
         ${tipo==="NF"?"":`<div class="f"><label>Certificado</label><input value="OBS 1 (sem certificado)" disabled></div>`}
-        <div class="f full"><label>Local</label>${selLocal(it.local,`data-sel-local="${i}"`)}<input data-k="local" value="${esc(it.local)}" autocomplete="off" placeholder="Digite o local"${localOculto(it.local)?" hidden":""}></div>
+        <div class="f full"><label>Local de recebimento</label>${selLocal(it.local,`data-sel-local="${i}"`)}<input data-k="local" value="${esc(it.local)}" autocomplete="off" placeholder="Digite o local"${localOculto(it.local)?" hidden":""}></div>
         <div class="f full val"><label class="excert"><input type="checkbox" data-temval${it.validade?" checked":""}> <span>Tem validade</span></label>${it.validade!==undefined?`<input type="date" data-k="validade" value="${esc(it.validade||"")}" aria-label="Validade do item ${i+1}">`:""}</div>
       </div>
       ${tipo==="NF"?certSecao(it,i):""}
@@ -600,7 +658,7 @@ function renderItens(){
     </div>`}).join("");
   $("itens").querySelectorAll(".item").forEach(el=>{
     const i=+el.dataset.i;
-    if(itens[i].und==="T")itens[i].und="TO";el.querySelector('[data-k="und"]').value=itens[i].und;
+    itens[i].und=A.normUnd(itens[i].und);el.querySelector('[data-k="und"]').value=itens[i].und;
     el.querySelectorAll("[data-k]").forEach(inp=>inp.addEventListener(inp.tagName==="SELECT"?"change":"input",()=>{
       const k=inp.dataset.k; itens[i][k]=k==="qtd"?inp.value:(k==="descricao"||k==="tag"||k==="local"?inp.value.toUpperCase():inp.value);
       if(k==="descricao"||k==="tag"){const hb=el.querySelector(".item-head b");if(hb)hb.textContent=nomeItem(itens[i],i,46);const ch=el.querySelector(".certsec .cs-h");if(ch&&ch.firstChild)ch.firstChild.textContent="Certificado · "+nomeItem(itens[i],i,40)+" ";clearTimeout(renderCG.t);renderCG.t=setTimeout(renderCG,400)}

@@ -43,7 +43,7 @@
     linha([["TAG / CÓDIGO", i.tag], ["QUANTIDADE", `${A.fmtQtd(i.qtd)} ${i.und || ""}`.trim()]]);
     linha([[f.tipo === "ROM" ? "ROMANEIO" : "NOTA FISCAL", f.tipo === "ROM" ? f.romaneio : f.nf], ["PEDIDO", i.pc ? `${i.pc}${i.itemPc ? "/" + i.itemPc : ""}` : "—"], ["RECEBIDO EM", A.fmtData(f.dataRecebimento)]]);
     linha([["FORNECEDOR", f.fornecedor]]);
-    const ult = [["LOCAL DE ARMAZENAMENTO", i.local || f.localPadrao]];
+    const ult = [["LOCAL DE RECEBIMENTO", i.local || f.localPadrao]];
     if (i.validade) ult.push(["VALIDADE", A.fmtData(i.validade)]);
     if (i.certificado) ult.push(["CERTIFICADO", i.certificado]);
     if (ult.length > 1) ult[0][0] = "LOCAL";

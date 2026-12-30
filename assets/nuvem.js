@@ -178,6 +178,7 @@
         f.id = f.id || "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         f.criadoEm = agora; f.criadoPor = f.criadoPor || nomeUsuario(); f.criadoPorEmail = usuario.email.toLowerCase();
         f.dia = diaLocal(agora);
+        f.rev = f.rev || A.REV_FICHA_NOVA || "03";  /* ficha nova sai na revisão atual da FP-01; as antigas mantêm a delas */
         if (!f.numero) {
           try { if (!navigator.onLine) throw new Error("offline"); f.numero = await comTempo(reservarNumero(f.contrato), 8000); f.numeroPendente = false; }
           catch (e) { f.numero = null; f.numeroPendente = true; }

@@ -67,7 +67,7 @@
     const semFotoNF = hoje.filter(f => f.tipo === "NF" && !(f.anexos && (f.anexos.doc || []).some(a => !a.pc)));
     if (semFotoNF.length) L.push({ nivel: "warn", texto: `${pl(semFotoNF.length, "ficha de hoje foi enviada", "fichas de hoje foram enviadas")} sem foto da NF (ficha ${semFotoNF.map(f => f.numero ?? "—").slice(0, 3).join(", ")}).` });
     const semLocal = hoje.filter(f => a.itensValidos(f).some(i => !i.local));
-    if (semLocal.length) L.push({ nivel: "info", texto: `Em ${pl(semLocal.length, "ficha de hoje", "fichas de hoje")}, há item sem local de armazenamento informado.` });
+    if (semLocal.length) L.push({ nivel: "info", texto: `Em ${pl(semLocal.length, "ficha de hoje", "fichas de hoje")}, há item sem local de recebimento informado.` });
     const nc = hoje.filter(f => a.itensValidos(f).some(i => i.conf === "NC"));
     if (nc.length) L.push({ nivel: "crit", texto: `Item não conforme registrado hoje (ficha ${nc.map(f => f.numero ?? "—").join(", ")}). Fotografe e avise a Qualidade.` });
     if (hora() < 10 && !hoje.length) L.push({ nivel: "info", texto: "Bom trabalho! No recebimento, fotografe a NF e os certificados: o escritório completa o resto." });

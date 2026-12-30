@@ -53,11 +53,13 @@
   }
   const caixa = (doc, x, y, w, h, fill) => { if (fill) { doc.setFillColor(fill); doc.rect(x, y, w, h, "FD"); } else doc.rect(x, y, w, h); };
 
+  /* Rev.02: unidade como era impressa antes (maiúsculas; tonelada = TO), para o documento já aprovado não mudar */
+  const undRev02 = u => { const x = String(u ?? "").trim().toUpperCase().replace(/\s+/g, " "); return /^(T|TN|TO|TON|TONS|TONELADAS?)\.?$/.test(x) ? "TO" : x; };
   function linhasDaFicha(A, f) {
     const its = A.itensValidos(f);
     return its.map((i, n) => {
       const cert = /^PENDENTE/i.test(A.textoCert(f, i)) ? "PENDENTE" : A.textoCert(f, i);
-      return [String(n + 1), i.descricao, i.tag || "", f.tipo === "ROM" ? "N/A" : (f.nf || ""), f.romaneio || "", cert, (A.normUnd ? A.normUnd(i.und) : i.und) || "",
+      return [String(n + 1), i.descricao, i.tag || "", f.tipo === "ROM" ? "N/A" : (f.nf || ""), f.romaneio || "", cert, undRev02(i.und),
         A.fmtQtd(i.qtd), A.fmtData(f.dataRecebimento), f.fornecimento || "", f.fornecedor || "", i.local || "", A.confRec(i)];
     });
   }
@@ -180,6 +182,8 @@
   }
 
   function gerar(A, f, cfg, docExistente) {
+    /* ficha criada a partir da Rev.03: layout novo. As já feitas mantêm a Rev.02 (documento aprovado não muda) */
+    if (f && f.rev === "03" && window.FICHA_PDF_R03) return window.FICHA_PDF_R03.gerar(A, f, cfg, docExistente);
     if (!window.jspdf) throw new Error("O gerador de PDF não carregou. Verifique a internet e recarregue a página.");
     const doc = docExistente || new window.jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     if (docExistente) doc.addPage("a4", "landscape");
