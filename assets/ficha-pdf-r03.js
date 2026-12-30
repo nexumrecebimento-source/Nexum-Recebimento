@@ -4,12 +4,13 @@
    Vale só para fichas criadas a partir da Rev.03 (f.rev === "03"); as anteriores continuam na Rev.02 (ficha-pdf.js).
    Nenhum campo é abreviado nem cortado com "…": a linha do item cresce até caber o texto inteiro. Mais de 15 itens gera folhas adicionais (FOLHA 1/2, 2/2…). */
 (function () {
+  const MIN_FS = 3.2, PASSOS = fs => [fs, fs - 0.5, fs - 1, 5, 4.6, 4.2, 3.8, 3.5, MIN_FS].filter((z, i, a) => z <= fs && a.indexOf(z) === i);
   const ITENS_POR_FOLHA = 15, H_MIN = 7.0, REV03 = "447.OPE.FP-01 Rev.03";
   const W = 297, H = 210, M = 8;               /* página e margem (mm) */
   const CW = W - 2 * M;                        /* largura útil */
   /* Colunas na mesma proporção da planilha (B..Q, com C:E e O:P mescladas) */
   const COLS = [
-    ["ITEM", 5.9, "c"], ["DESCRIÇÃO", 76, "l"], ["TAG", 11.9, "c"], ["NOTA FISCAL", 11.9, "c"], ["Nº PEDIDO DE\nCOMPRA/ RM", 14.9, "c"],
+    ["ITEM", 5.9, "c"], ["DESCRIÇÃO", 70, "l"], ["TAG", 17.9, "c"], ["NOTA FISCAL", 11.9, "c"], ["Nº PEDIDO DE\nCOMPRA/ RM", 14.9, "c"],
     ["CERTIFICADO", 11.9, "c"], ["UND", 10.2, "c"], ["QTD.\nRECEBIDA", 11.9, "c"], ["DATA\nRECEBIMENTO", 14.1, "c"],
     ["FORNECIMENTO", 15.2, "c"], ["FORNECEDOR", 18.2, "c"], ["LOCAL DE\nRECEBIMENTO", 21.9, "c"], ["STATUS", 9.9, "c"]
   ];
@@ -137,7 +138,8 @@
         if (v) {
           const destaque = (i === 5 && /^PENDENTE/.test(v)) || (i === 12 && v === "NC");
           if (destaque) doc.setTextColor(178, 58, 46);
-          texto(doc, v, x, y, LARG[i], hL, { fs: fsTab, al: c[2], pad: i === 0 ? 0.4 : pads[i] });
+          const fsC = i === 0 ? fsTab : PASSOS(fsTab).find(z => cabe(doc, v, LARG[i], hL, z, false, pads[i])) || MIN_FS;
+          texto(doc, v, x, y, LARG[i], hL, { fs: fsC, al: c[2], pad: i === 0 ? 0.4 : pads[i] });
           if (destaque) doc.setTextColor(0);
         }
         x += LARG[i];
@@ -202,6 +204,10 @@
     /* altura de cada linha = maior célula (linhas de texto × altura da linha), mínimo 7 mm */
     linhas.forEach((l, n) => {
       l[0] = String(n + 1);
+      /* linha de 7 mm sempre que todas as células couberem (a letra da célula diminui se precisar);
+         só cresce se nem a letra mínima couber */
+      const cabeTudo = l.every((v, i) => i === 0 || !String(v ?? "").trim() || cabe(tmp, String(v).trim(), LARG[i], H_MIN, MIN_FS, false, pads[i]));
+      if (cabeTudo) { l._h = H_MIN; return; }
       const maxL = Math.max(1, ...l.map((v, i) => String(v ?? "").trim() ? quebrar(tmp, String(v).trim(), LARG[i] - 2 * pads[i] - 0.6, fsTab, false).length : 1));
       l._h = Math.max(H_MIN, maxL * fsTab * PT * LH + 1.6);
     });
@@ -211,13 +217,20 @@
     const hObs = Math.max(12, 4 + 1.2 + nObs * FS.obs * PT * LH + 1);
     const Y_TAB = M + 24 + 6.5 + 6 + 6 + 8;
     const livre = Math.max(40, H - M - Y_TAB - hObs - 5.5 - 5 - 14);
-    const folhas = []; let atual = [], soma = 0;
-    linhas.forEach(l => {
-      if (atual.length && (atual.length >= ITENS_POR_FOLHA || soma + l._h > livre)) { folhas.push(atual); atual = []; soma = 0; }
-      atual.push(l); soma += l._h;
-    });
-    folhas.push(atual);
-    cfg._vazias = folhas.map(fl => { const usado = fl.reduce((t, l) => t + l._h, 0); return Math.max(0, Math.min(ITENS_POR_FOLHA - fl.length, Math.floor((livre - usado) / H_MIN))); });
+    const folhas = [];
+    if (linhas.every(l => l._h === H_MIN)) {
+      /* caso normal: sempre 15 itens por folha (a observação se ajusta no espaço que sobra) */
+      for (let p = 0; p < Math.max(1, Math.ceil(linhas.length / ITENS_POR_FOLHA)); p++) folhas.push(linhas.slice(p * ITENS_POR_FOLHA, (p + 1) * ITENS_POR_FOLHA));
+      cfg._vazias = folhas.map(fl => ITENS_POR_FOLHA - fl.length);
+    } else {
+      let atual = [], soma = 0;
+      linhas.forEach(l => {
+        if (atual.length && (atual.length >= ITENS_POR_FOLHA || soma + l._h > livre)) { folhas.push(atual); atual = []; soma = 0; }
+        atual.push(l); soma += l._h;
+      });
+      folhas.push(atual);
+      cfg._vazias = folhas.map(fl => { const usado = fl.reduce((t, l) => t + l._h, 0); return Math.max(0, Math.min(ITENS_POR_FOLHA - fl.length, Math.floor((livre - usado) / H_MIN))); });
+    }
     cfg._num0 = []; folhas.reduce((n, fl, k) => { cfg._num0[k] = n; return n + fl.length; }, 0);
     folhas.forEach((fl, p) => {
       if (p) doc.addPage("a4", "landscape");

@@ -3,6 +3,9 @@
    observação, legenda e as três assinaturas. Mais de 15 itens gera folhas adicionais (FOLHA 1/2, 2/2…). */
 (function () {
   const ITENS_POR_FOLHA = 15;
+  /* 15 itens por folha, linha de 7 mm: texto longo (ex.: TAG comprida) diminui a letra da célula até caber inteiro.
+     Só se nem a letra mínima couber a linha cresce (caso extremo), para nunca cortar nem abreviar. */
+  const MIN_FS = 3.2, PASSOS = fs => [fs, fs - 0.5, fs - 1, 5, 4.6, 4.2, 3.8, 3.5, MIN_FS].filter((z, i, a) => z <= fs && a.indexOf(z) === i);
   const W = 297, H = 210, M = 8;               /* página e margem (mm) */
   const CW = W - 2 * M;                        /* largura útil */
   /* Colunas na mesma proporção da planilha (B..Q, com C:E e O:P mescladas) */
@@ -137,7 +140,7 @@
             const destaque = (i === 5 && /^PENDENTE/.test(v)) || (i === 12 && v === "NC");
             if (destaque) doc.setTextColor(178, 58, 46);
             /* nome que não cabe no tamanho padrão: só essa célula usa uma letra um pouco menor; na linha que cresceu, tamanho normal */
-            const fsC = hL > hLin ? fsTab : [fsTab, fsTab - 0.5, fsTab - 1, 4.4].find(z => cabe(doc, v, LARG[i], hL, z, false, pads[i])) || 4.4;
+            const fsC = PASSOS(fsTab).find(z => cabe(doc, v, LARG[i], hL, z, false, pads[i])) || MIN_FS;
             texto(doc, v, x, y, LARG[i], hL, { fs: fsC, al: c[2], pad: pads[i] });
             if (destaque) doc.setTextColor(0);
           }
@@ -200,7 +203,7 @@
     const fsTab = cfg._fsTab;
     /* linha que não cabe em 7 mm nem com a letra mínima: cresce até caber o texto inteiro */
     linhas.forEach(l => {
-      const cabeTudo = l.every((v, i) => i === 0 || !String(v ?? "").trim() || cabe(tmp, String(v).trim(), LARG[i], 7.0, 4.4, false, pads[i]));
+      const cabeTudo = l.every((v, i) => i === 0 || !String(v ?? "").trim() || cabe(tmp, String(v).trim(), LARG[i], 7.0, MIN_FS, false, pads[i]));
       if (!cabeTudo) {
         const maxL = Math.max(1, ...l.map((v, i) => String(v ?? "").trim() ? quebrar(tmp, String(v).trim(), LARG[i] - 2 * pads[i] - 0.6, fsTab, false).length : 1));
         l._h = Math.max(7.0, maxL * fsTab * PT * LH + 1.6);
