@@ -273,21 +273,22 @@
   /* Contas do "Plano de contas das obras" (Rev. 08-02) marcadas em vermelho = material de aplicação na obra.
      Só itens dessas contas entram em "Itens pendentes de recebimento". */
   const CONTAS_OBRA = ["411040050", "411040051", "411050002", "411050004", "411050005", "411050006", "411050007", "411050008", "411050010", "411050011", "411050012", "411050050", "411050051"];
-  /* Itens com NF emitida e ainda sem pré-nota, das contas de obra, agrupados por NF */
+  /* Itens ainda sem pré-nota (status Pendente entrega / Entregue parcial / Não iniciado, com saldo pendente),
+     só das contas de obra. Na planilha a NF só aparece junto com a pré-nota, então o item pendente ainda não tem NF:
+     o agrupamento é por pedido de compra (PC + fornecedor); a NF entra quando já houver (entrega parcial). */
   function pendentesRecebimento() {
     if (!fonte || !fonte.registros) return null;
     const temConta = fonte.registros.some(r => r.conta);
-    const semPrenota = r => r.nf && !String(r.dataPrenota || "").trim() && !(Number(r.qtdReceb) > 0);
+    const pendente = r => /PENDENTE|PARCIAL|NAO INICIADO/i.test(norm(r.status)) && !(r.qtdPend === 0);
     const daObra = r => temConta ? CONTAS_OBRA.includes(r.conta) : r.familia.recebe && r.familia.id === "material";
     const grupos = {};
-    fonte.registros.filter(r => semPrenota(r) && daObra(r)).forEach(r => {
-      const k = r.nf + "|" + r.codForn;
-      (grupos[k] = grupos[k] || { nf: r.nf, codForn: r.codForn, nomeForn: r.nomeForn, pcs: new Set(), itens: [] }).itens.push(r);
-      grupos[k].pcs.add(r.pc);
+    fonte.registros.filter(r => pendente(r) && daObra(r)).forEach(r => {
+      const k = r.pc + "|" + r.codForn;
+      const g = grupos[k] = grupos[k] || { pc: r.pc, codForn: r.codForn, nomeForn: r.nomeForn, nfs: new Set(), itens: [], parcial: 0 };
+      g.itens.push(r); if (r.nf) g.nfs.add(r.nf); if (/PARCIAL/i.test(norm(r.status))) g.parcial++;
     });
-    return { porConta: temConta, nfs: Object.values(grupos).map(g => ({ ...g, pcs: [...g.pcs] })).sort((a, b) => b.itens.length - a.itens.length) };
+    return { porConta: temConta, grupos: Object.values(grupos).map(g => ({ ...g, nfs: [...g.nfs] })).sort((a, b) => b.itens.length - a.itens.length) };
   }
-
   window.DILIG = { pendentesRecebimento, CONTAS_OBRA, restaurarDoDia, parecido, pasta: pastaApi, CFG, configurado, buscar, carregarArquivoLocal, pendentesDoFornecedor, itensNFFornecedor, familia, indexar,
     fonteAtual: () => (fonte && !(fonte.tipo === "local" && fonte.dia && fonte.dia !== hojeLocal())) ? { tipo: fonte.tipo, nome: fonte.nome, modificado: fonte.modificado, total: fonte.registros.length } : null,
     contaAtual: () => conta ? (conta.name || conta.username) : "", iniciarMsal: () => configurado() ? iniciarMsal() : Promise.resolve(null) };
