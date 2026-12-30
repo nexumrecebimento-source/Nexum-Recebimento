@@ -50,7 +50,8 @@
   function campo(doc, rotulo, valor, x, y, w, h, fs) {
     const v = String(valor ?? "").trim();
     const t = rotulo + (v ? " " + v : ""), f0 = fs || FS.campo;
-    const fsC = [f0, f0 - 0.5, f0 - 1].find(z => cabe(doc, t, w, h, z, true, 1.2)) || f0 - 1;
+    /* campo do cabeçalho: a letra diminui o quanto for preciso para caber inteiro (sem "…") */
+    const fsC = [f0, f0 - 0.5, f0 - 1, f0 - 1.5, f0 - 2, f0 - 2.5, 4].find(z => cabe(doc, t, w, h, z, true, 1.2)) || 4;
     const lw = texto(doc, t, x, y, w, h, { fs: fsC, b: true });
   }
   const caixa = (doc, x, y, w, h, fill) => { if (fill) { doc.setFillColor(fill); doc.rect(x, y, w, h, "FD"); } else doc.rect(x, y, w, h); };

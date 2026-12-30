@@ -48,7 +48,8 @@
   function campo(doc, rotulo, valor, x, y, w, h, fs) {
     const v = String(valor ?? "").trim();
     const t = rotulo + (v ? " " + v : ""), f0 = fs || FS.campo;
-    const fsC = [f0, f0 - 0.5, f0 - 1].find(z => cabe(doc, t, w, h, z, true, 1.2)) || f0 - 1;
+    /* campo do cabeçalho: a letra diminui o quanto for preciso para caber inteiro (sem "…") */
+    const fsC = [f0, f0 - 0.5, f0 - 1, f0 - 1.5, f0 - 2, f0 - 2.5, 4].find(z => cabe(doc, t, w, h, z, true, 1.2)) || 4;
     const lw = texto(doc, t, x, y, w, h, { fs: fsC, b: true });
   }
   const caixa = (doc, x, y, w, h, fill) => { if (fill) { doc.setFillColor(fill); doc.rect(x, y, w, h, "FD"); } else doc.rect(x, y, w, h); };
@@ -118,31 +119,35 @@
     /* um único tamanho de fonte para todo o corpo da tabela (o maior que faz todas as células caberem) */
     const fsTab = cfg._fsTab || 6.5;
     const pads = COLS.map((c, i) => i === 1 ? 1.2 : 0.7);
-    const yVazio = y + linhas.length * hLin;
-    for (let r = 0; r < ITENS_POR_FOLHA; r++) {
-      const lin = linhas[r];
+    /* Linha com 7 mm, como sempre. Só quando um texto não cabe nem com a letra menor a linha cresce,
+       para nada ser cortado nem abreviado ("…"). */
+    const n0 = cfg._num0 ? cfg._num0[nFolha - 1] : (nFolha - 1) * ITENS_POR_FOLHA;
+    const nLin = linhas.length + (cfg._vazias ? cfg._vazias[nFolha - 1] : ITENS_POR_FOLHA - linhas.length);
+    let yVazio = null;
+    for (let r = 0; r < nLin; r++) {
+      const lin = linhas[r], hL = lin && lin._h || hLin;
+      if (!lin && yVazio === null) yVazio = y;
       x = M;
       COLS.forEach((c, i) => {
-        caixa(doc, x, y, LARG[i], hLin);
-        if (i === 0) texto(doc, String((nFolha - 1) * ITENS_POR_FOLHA + r + 1), x, y, LARG[i], hLin, { fs: fsTab, al: "c", pad: 0.4 });
+        caixa(doc, x, y, LARG[i], hL);
+        if (i === 0) texto(doc, String(n0 + r + 1), x, y, LARG[i], hL, { fs: fsTab, al: "c", pad: 0.4 });
         else if (lin) {
           const v = String(lin[i] ?? "").trim();
           if (v) {
             const destaque = (i === 5 && /^PENDENTE/.test(v)) || (i === 12 && v === "NC");
             if (destaque) doc.setTextColor(178, 58, 46);
-            /* nome que não cabe no tamanho padrão: só essa célula usa uma letra um pouco menor, em vez de cortar */
-            const fsC = [fsTab, fsTab - 0.5, fsTab - 1, 4.4].find(z => cabe(doc, v, LARG[i], hLin, z, false, pads[i])) || 4.4;
-            texto(doc, v, x, y, LARG[i], hLin, { fs: fsC, al: c[2], pad: pads[i] });
+            /* nome que não cabe no tamanho padrão: só essa célula usa uma letra um pouco menor; na linha que cresceu, tamanho normal */
+            const fsC = hL > hLin ? fsTab : [fsTab, fsTab - 0.5, fsTab - 1, 4.4].find(z => cabe(doc, v, LARG[i], hL, z, false, pads[i])) || 4.4;
+            texto(doc, v, x, y, LARG[i], hL, { fs: fsC, al: c[2], pad: pads[i] });
             if (destaque) doc.setTextColor(0);
           }
         }
         x += LARG[i];
       });
-      y += hLin;
+      y += hL;
     }
-    /* linhas sem item: um traço diagonal único anulando todo o espaço em branco da tabela */
     /* linhas sem item: um único traço diagonal, do canto superior esquerdo ao inferior direito do espaço em branco */
-    if (linhas.length < ITENS_POR_FOLHA) { doc.setLineWidth(0.3); doc.line(M, yVazio, M + CW, y); doc.setLineWidth(0.25); }
+    if (yVazio !== null) { doc.setLineWidth(0.3); doc.line(M, yVazio, M + CW, y); doc.setLineWidth(0.25); }
     /* Observação */
     /* a caixa cresce até caber o texto inteiro (sem "…"), tirando espaço das assinaturas (mínimo 12 mm);
        se ainda não couber, a letra diminui um pouco */
@@ -188,14 +193,39 @@
     const doc = docExistente || new window.jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     if (docExistente) doc.addPage("a4", "landscape");
     const linhas = linhasDaFicha(A, f);
-    const tot = Math.max(1, Math.ceil(linhas.length / ITENS_POR_FOLHA));
     cfg = { ...(cfg || {}) };
     const tmp = docExistente || doc;
-    cfg._fsTab = [6.5, 6.2, 5.9, 5.6].find(fs => linhas.every(l => l.every((v, i) => i === 0 || !String(v ?? "").trim() || cabe(tmp, String(v).trim(), LARG[i], 7.0, fs, false, i === 1 ? 1.2 : 0.7)))) || 5.6;
-    for (let p = 0; p < tot; p++) {
-      if (p) doc.addPage("a4", "landscape");
-      folha(doc, A, f, linhas.slice(p * ITENS_POR_FOLHA, (p + 1) * ITENS_POR_FOLHA), p + 1, tot, cfg);
+    const pads = COLS.map((c, i) => i === 1 ? 1.2 : 0.7);
+    cfg._fsTab = [6.5, 6.2, 5.9, 5.6].find(fs => linhas.every(l => l.every((v, i) => i === 0 || !String(v ?? "").trim() || cabe(tmp, String(v).trim(), LARG[i], 7.0, fs, false, pads[i])))) || 5.6;
+    const fsTab = cfg._fsTab;
+    /* linha que não cabe em 7 mm nem com a letra mínima: cresce até caber o texto inteiro */
+    linhas.forEach(l => {
+      const cabeTudo = l.every((v, i) => i === 0 || !String(v ?? "").trim() || cabe(tmp, String(v).trim(), LARG[i], 7.0, 4.4, false, pads[i]));
+      if (!cabeTudo) {
+        const maxL = Math.max(1, ...l.map((v, i) => String(v ?? "").trim() ? quebrar(tmp, String(v).trim(), LARG[i] - 2 * pads[i] - 0.6, fsTab, false).length : 1));
+        l._h = Math.max(7.0, maxL * fsTab * PT * LH + 1.6);
+      } else l._h = 7.0;
+    });
+    let folhas = [];
+    if (linhas.every(l => l._h === 7.0)) {
+      /* caso de sempre: 15 itens por folha, igual às fichas já impressas */
+      for (let p = 0; p < Math.max(1, Math.ceil(linhas.length / ITENS_POR_FOLHA)); p++) folhas.push(linhas.slice(p * ITENS_POR_FOLHA, (p + 1) * ITENS_POR_FOLHA));
+      cfg._vazias = folhas.map(fl => ITENS_POR_FOLHA - fl.length);
+    } else {
+      /* alguma linha cresceu: distribui pelas folhas pela altura, reservando espaço da observação inteira */
+      const obs = observacao(A, f), nObs = obs ? quebrar(tmp, obs, CW - 2 * 1.2 - 0.6, FS.obs, false).length : 0;
+      const hObs = Math.max(12, 4 + 1.2 + nObs * FS.obs * PT * LH + 1);
+      const livre = Math.max(40, H - M - (M + 22 + 6 + 10 + 6.5 + 8) - hObs - 5.5 - 5 - 14);
+      let atual = [], soma = 0;
+      linhas.forEach(l => { if (atual.length && (atual.length >= ITENS_POR_FOLHA || soma + l._h > livre)) { folhas.push(atual); atual = []; soma = 0; } atual.push(l); soma += l._h; });
+      folhas.push(atual);
+      cfg._vazias = folhas.map(fl => { const u = fl.reduce((t, l) => t + l._h, 0); return Math.max(0, Math.min(ITENS_POR_FOLHA - fl.length, Math.floor((livre - u) / 7.0))); });
     }
+    cfg._num0 = []; folhas.reduce((n, fl, k) => { cfg._num0[k] = n; return n + fl.length; }, 0);
+    folhas.forEach((fl, p) => {
+      if (p) doc.addPage("a4", "landscape");
+      folha(doc, A, f, fl, p + 1, folhas.length, cfg);
+    });
     if (!docExistente) doc.setProperties({ title: `Ficha ${f.numero} - ${A.DOC_FICHA}`, subject: "Ficha de Inspeção e Recebimento de Materiais", creator: "Nexum" });
     return doc;
   }

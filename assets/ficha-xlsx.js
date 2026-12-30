@@ -79,7 +79,11 @@
       r++;
       const lin = linhas[k];
       const desc = lin ? String(lin[1] || "") : "";
-      ws.getRow(r).height = Math.max(18, Math.min(60, Math.ceil(desc.length / 62) * 11 + 7));
+      /* altura pela célula mais longa (descrição, fornecedor, local…): nada fica escondido na célula */
+      const larg = (c1, c2) => { const cs = Object.keys(LARG); return cs.slice(cs.indexOf(c1), cs.indexOf(c2) + 1).reduce((t, c) => t + LARG[c], 0); };
+      let hMax = Math.ceil(desc.length / 62) * 11 + 7;
+      if (lin) TAB.forEach(([, c1, c2], i) => { if (i < 2) return; const t = String(lin[i] ?? ""); const porLinha = Math.max(6, Math.floor(larg(c1, c2) * 1.2)); hMax = Math.max(hMax, Math.ceil(t.length / porLinha) * 11 + 7); });
+      ws.getRow(r).height = Math.max(18, Math.min(409, hMax));
       TAB.forEach(([, c1, c2, al], i) => {
         let v = i === 0 ? k + 1 : lin ? String(lin[i] ?? "").trim() : "";
         if (lin && i === 7 && v !== "" && !isNaN(+String(v).replace(/\./g, "").replace(",", "."))) v = +String(v).replace(/\./g, "").replace(",", ".");
